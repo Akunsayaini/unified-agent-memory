@@ -330,7 +330,7 @@ impl Engine {
         let _snapshot = self.conn.unchecked_transaction()?;
         self.recall_snapshot(request)
     }
-    pub(crate) fn recall_snapshot(&self,request:&Recall)->Result<Vec<Hit>> {
+    pub(crate) fn recall_snapshot(&self, request: &Recall) -> Result<Vec<Hit>> {
         ensure!(
             request.query.len() <= MAX_TEXT
                 && request.limit <= 100
