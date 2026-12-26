@@ -1,0 +1,20 @@
+name: Pinned client discovery
+on:
+  push:
+    branches: [main, development/remaining-phases]
+    paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [pi, opencode]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - run: python scripts/client_smoke.py target/release/uam ${{ matrix.client }}

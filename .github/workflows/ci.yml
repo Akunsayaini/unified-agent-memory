@@ -57,6 +57,12 @@ jobs:
           cargo run --release --example evaluate -- 1000 | tee benchmark.json
           python -c "import json; assert json.load(open('benchmark.json'))['recall_at_1'] == 1.0"
           python scripts/package.py benchmark.json
+      - name: Comparative synthetic retrieval
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cargo build --release --example evaluate_full
+          python scripts/measure_linux.py target/release/examples/evaluate_full 1000 | tee dist/uam-linux-comparative.json
       - uses: actions/upload-artifact@v4
         with:
           name: uam-${{ runner.os }}-${{ runner.arch }}

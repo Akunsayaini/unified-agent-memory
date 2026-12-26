@@ -247,7 +247,7 @@ impl Engine {
         let inputs: Vec<_> = rows.iter().map(|x| x.2.clone()).collect();
         let vectors = p.embed(Role::Passage, &inputs)?;
         validate_batch(&model, rows.len(), &vectors)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut indexed = 0;
         for ((id, version, _), v) in rows.iter().zip(vectors) {
             let bytes: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();

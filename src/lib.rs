@@ -1,5 +1,5 @@
 //! Local memory storage. Scope selection is a trusted host operation, not user authentication.
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -218,7 +218,7 @@ impl Engine {
         );
         let content = new.content.trim();
         let h = hash(content);
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(scope,kind,content_hash) DO NOTHING", params![self.scope,new.kind,content,new.source,h,now(),new.expires_at])?;
         let id: i64 = tx.query_row(
             "SELECT id FROM memories WHERE scope=?1 AND kind=?2 AND content_hash=?3",
@@ -251,7 +251,7 @@ impl Engine {
     ) -> Result<Memory> {
         validate_text(content, MAX_TEXT)?;
         validate_text(source, 1024)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let changed = tx.execute("UPDATE memories SET content=?1,source=?2,content_hash=?3,version=version+1 WHERE scope=?4 AND id=?5 AND version=?6 AND NOT EXISTS(SELECT 1 FROM fact_keys WHERE memory_id=memories.id)", params![content.trim(),source,hash(content),self.scope,id,expected_version])?;
         ensure!(changed == 1, "memory not found or version conflict");
         tx.execute("DELETE FROM vectors WHERE memory_id=?1", [id])?;
@@ -302,7 +302,7 @@ impl Engine {
     }
     pub fn set_vector(&mut self, id: i64, version: i64, v: &Vector) -> Result<()> {
         validate_vector(v)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let actual: Option<i64> = tx
             .query_row(
                 "SELECT version FROM memories WHERE scope=?1 AND id=?2",
