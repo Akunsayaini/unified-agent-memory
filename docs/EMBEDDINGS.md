@@ -36,7 +36,7 @@ Return one nonzero finite vector per input, consistently dimensioned. The host v
 
 semantic-recall first runs keyword search. If enough results are found it skips embedding inference unless --always is supplied. If the provider is unavailable, no vectors exist, or hybrid retrieval fails, it returns the lexical results and a fallback reason. This is a simple heuristic, not a calibrated confidence estimator. The Rust EmbeddingProvider trait and CachedProvider wrapper support custom in-process providers and role-aware bounded caching.
 
-The Python example is not a packaged model or independently evaluated embedding service. Automated tests use synthetic providers. Evaluate real semantic recall and model overhead before adopting a model.
+The Python example is not a packaged model or independently evaluated embedding service. Automated tests include synthetic providers and a separate real BGE ONNX evaluation. See [evaluation](EVALUATION.md). Evaluate real semantic recall and model overhead on your own workload before adopting a model.
 
 ## Offline ONNX provider
 
