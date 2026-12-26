@@ -96,6 +96,8 @@ enum Command {
     },
     SessionClose {
         id: i64,
+        #[arg(long)]
+        queue_learning: bool,
     },
     SessionForget {
         id: i64,
@@ -198,6 +200,10 @@ enum Command {
         budget: usize,
     },
     Doctor,
+    QueueExtraction { session: i64, #[arg(long,default_value_t=0)] after_event: i64 },
+    WorkJobs { #[arg(long,default_value_t=100)] limit: usize },
+    CancelWork { id: i64 },
+    RunExtraction { #[arg(long)] provider: PathBuf, #[arg(long,allow_hyphen_values=true)] provider_arg: Vec<String>, #[arg(long,default_value_t=120)] timeout_seconds: u64 },
     Archive {
         id: i64,
     },
@@ -352,9 +358,10 @@ fn main() -> Result<()> {
             json!({"backed_up":true})
         }
         Command::SessionStart { title } => json!(e.start_session(&title)?),
-        Command::SessionClose { id } => {
+        Command::SessionClose { id, queue_learning } => {
             e.close_session(id)?;
-            json!({"closed":true})
+            let job_id=if queue_learning {Some(e.schedule_extraction(id,0)?)}else{None};
+            json!({"closed":true,"job_id":job_id})
         }
         Command::SessionForget { id } => json!({"deleted":e.forget_session(id)?}),
         Command::Observe {
@@ -444,6 +451,10 @@ fn main() -> Result<()> {
             session,
             budget,
         } => json!(e.pack_context(&query, session, budget, &uam::context::Bytes)?),
+        Command::QueueExtraction{session,after_event} => json!({"job_id":e.schedule_extraction(session,after_event)?}),
+        Command::WorkJobs{limit} => json!(e.work_jobs(limit)?),
+        Command::CancelWork{id} => json!({"cancelled":e.cancel_work(id)?}),
+        Command::RunExtraction{provider,provider_arg,timeout_seconds} => json!(e.run_extraction(&mut uam::maintenance::CommandExtractor{program:provider,args:provider_arg,timeout:std::time::Duration::from_secs(timeout_seconds)})?),
         Command::Doctor => json!(e.doctor()?),
         Command::Archive { id } => {
             e.archive(id)?;

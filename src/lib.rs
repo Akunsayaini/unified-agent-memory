@@ -13,6 +13,7 @@ pub mod advanced;
 pub mod context;
 pub mod embedding;
 pub mod lifecycle;
+pub mod maintenance;
 pub mod proposals;
 
 const MAX_TEXT: usize = 64 * 1024;
@@ -98,6 +99,7 @@ fn validate_text(s: &str, max: usize) -> Result<()> {
         !s.trim().is_empty() && s.len() <= max && !s.contains('\0'),
         "invalid text length or NUL"
     );
+    ensure!(!maintenance::looks_like_secret(s), "possible credential or private key; refusing to persist or process");
     Ok(())
 }
 fn validate_vector(v: &Vector) -> Result<()> {
@@ -140,7 +142,7 @@ impl Engine {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 0 {
             conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version > 4 {
+        } else if version > 5 {
             bail!("unsupported schema version {version}");
         }
         if version < 2 {
@@ -151,6 +153,9 @@ impl Engine {
         }
         if version < 4 {
             conn.execute_batch(include_str!("schema_v4.sql"))?;
+        }
+        if version < 5 {
+            conn.execute_batch(include_str!("schema_v5.sql"))?;
         }
         Ok(Self {
             conn,
