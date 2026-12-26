@@ -28,12 +28,16 @@ def upstream():
     for line in sys.stdin:
         try:
             item=json.loads(line)
-            with log.open('a') as f:f.write(json.dumps({'method':item.get('method'),'name':item.get('params',{}).get('name')})+'\\n')
+            with log.open('a') as f:f.write(json.dumps({'id':item.get('id'),'method':item.get('method'),'name':item.get('params',{}).get('name')})+'\\n')
         except Exception:pass
         p.stdin.write(line);p.stdin.flush()
     p.stdin.close()
 threading.Thread(target=upstream,daemon=True).start()
 for line in p.stdout:
+    try:
+        item=json.loads(line)
+        with log.open('a') as f:f.write(json.dumps({'response_id':item.get('id'),'fixture_returned':'fixture memory apricot' in line,'error':item.get('error'),'is_error':item.get('result',{}).get('isError')})+'\\n')
+    except Exception:pass
     sys.stdout.write(line);sys.stdout.flush()
 p.wait()
 """)
@@ -78,6 +82,7 @@ def zeroclaw_test(root,env,binary,args):
     archive=checked_download("zeroclaw-labs/zeroclaw","v0.9.1","zeroclaw-x86_64-unknown-linux-gnu.tar.gz","SHA256SUMS",root)
     with tarfile.open(archive) as tf:tf.extractall(root,filter="data")
     client=next(p for p in root.rglob("zeroclaw") if p.is_file());client.chmod(0o755)
+    command,log=write_wrapper(root,binary,args)
     observed={"tool_call":False,"tool_result":False,"requests":0}
     class Fixture(BaseHTTPRequestHandler):
         def send_json(self,value):
@@ -88,7 +93,8 @@ def zeroclaw_test(root,env,binary,args):
             length=int(self.headers.get("Content-Length",0));body=json.loads(self.rfile.read(length))
             observed["requests"]+=1
             messages=body.get("messages",[])
-            tool_result=any(m.get("role")=="tool" and "fixture memory apricot" in str(m.get("content")) for m in messages)
+            tool_result=any(m.get("role")!="system" and "fixture memory apricot" in str(m.get("content")) for m in messages)
+            print(json.dumps({"stream":body.get("stream"),"roles":[m.get("role") for m in messages],"tool_messages":[m for m in messages if m.get("role") in ("tool","function")]}),flush=True)
             observed["tool_result"]|=tool_result
             tools=[t.get("function",{}).get("name","") for t in body.get("tools",[])]
             target=next((t for t in tools if "memory_recall" in t),None)
@@ -98,6 +104,9 @@ def zeroclaw_test(root,env,binary,args):
             else:
                 message={"role":"assistant","content":"UAM integration fixture complete" if tool_result else "fixture response"};reason="stop"
             if body.get("stream"):
+                if message.get("tool_calls"):
+                    message["tool_calls"][0]["index"]=0
+                    message.pop("content",None)
                 chunks=[{"id":"chatcmpl-fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":message,"finish_reason":None}]},{"id":"chatcmpl-fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":reason}]}]
                 raw=("".join("data: "+json.dumps(x)+"\n\n" for x in chunks)+"data: [DONE]\n\n").encode()
                 self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
@@ -121,14 +130,17 @@ mcp_bundles = ["uam_memory"]
 [[mcp.servers]]
 name = "uam"
 transport = "stdio"
-command = {json.dumps(binary)}
-args = {json.dumps(args)}
+command = {json.dumps(command[0])}
+args = {json.dumps(command[1:])}
 [mcp_bundles.uam_memory]
 servers = ["uam"]
 """)
         run([str(client),"--config-dir",str(conf),"agent","-a","assistant","-m","Recall apricot using the memory tool."],root,env)
         print(json.dumps(observed))
-        assert observed["tool_call"] and observed["tool_result"],"actual tool execution was not observed"
+        wire=[json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        print(json.dumps({"mcp_wire":wire}))
+        calls={x.get("id") for x in wire if x.get("method")=="tools/call"}
+        assert observed["tool_call"] and observed["tool_result"] and any(x.get("response_id") in calls and x.get("fixture_returned") and not x.get("is_error") for x in wire),"actual MCP execution and model tool-result delivery were not observed"
     finally:server.shutdown();server.server_close()
 
 def main():
