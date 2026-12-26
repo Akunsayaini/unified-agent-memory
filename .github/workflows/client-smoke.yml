@@ -1,8 +1,10 @@
 name: Pinned client discovery
 on:
   push:
-    branches: [main, development/remaining-phases]
+    branches: [main]
     paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml']
+  pull_request:
+    paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml', 'src/**']
   workflow_dispatch:
 permissions:
   contents: read

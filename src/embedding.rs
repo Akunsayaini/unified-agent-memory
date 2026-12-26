@@ -231,7 +231,7 @@ impl Engine {
         let model = p.model_id().to_owned();
         validate_text(&model, 256)?;
         let rows: Vec<(i64, i64, String)> = {
-            let mut st=self.conn.prepare("SELECT m.id,m.version,m.content FROM memories m WHERE m.scope=?1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM vectors v WHERE v.memory_id=m.id AND v.model=?3) ORDER BY m.id LIMIT ?4")?;
+            let mut st=self.conn.prepare("SELECT m.id,m.version,m.content FROM memories m WHERE m.scope=?1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM vectors v WHERE v.memory_id=m.id AND v.model=?3) ORDER BY m.id LIMIT ?4")?;
             let rows = st.query_map(params![self.scope, now(), model, limit as i64], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })?;

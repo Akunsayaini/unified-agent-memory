@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -37,6 +38,7 @@ jobs:
           if [ "${RUNNER_OS}" = "Windows" ]; then binary=target/release/uam.exe; else binary=target/release/uam; fi
           python tests/command_provider.py "$binary"
           python tests/sdk_smoke.py "$binary"
+          python tests/crash_protocol.py "$binary"
       - name: MCP Python SDK test
         if: runner.os == 'Linux'
         run: |

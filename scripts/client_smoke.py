@@ -59,10 +59,12 @@ def main():
             if not candidates:raise RuntimeError("OpenCode executable missing")
             candidates[0].chmod(0o755)
             subprocess.run(["git","init","-q",str(root)],check=True)
-            run([str(candidates[0]),"mcp","add","uam","--global","--",binary,*args],root,env)
-            output=run([str(candidates[0]),"mcp","list"],root,env)
+            config=root/"opencode.json"
+            config.write_text(json.dumps({"mcp":{"servers":{"uam":{"type":"local","command":[binary,*args],"protocol":"legacy"}}}}))
+            env["OPENCODE_CONFIG"]=str(config)
+            output=run([str(candidates[0]),"--standalone","mcp","list"],root,env)
         else:raise ValueError(kind)
-        if "uam" not in output.lower() or "connected" not in output.lower() or "disconnected" in output.lower():
+        if not any("uam" in line.lower() and "connected" in line.lower() and "disconnected" not in line.lower() for line in output.splitlines()):
             raise RuntimeError("UAM connection was not verified")
         print(json.dumps({"client":kind,"mcp_discovery":"passed"}))
 

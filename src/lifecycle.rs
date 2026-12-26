@@ -128,7 +128,7 @@ impl Engine {
             let content = o.content.trim();
             let h = hash(content);
             let reference = format!("session:{session}:event:{event_id}");
-            tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,kind,content,reference,h,now()])?;
+            tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,kind,content,reference,h,now(),if kind=="working" {Some(now()+86400)}else{None}])?;
             let id: i64 = tx.query_row(
                 "SELECT id FROM memories WHERE scope=?1 AND kind=?2 AND content_hash=?3",
                 params![self.scope, kind, h],

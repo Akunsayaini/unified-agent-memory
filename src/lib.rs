@@ -327,6 +327,10 @@ impl Engine {
     }
     /// Searches only the selected scope. FTS input is escaped; vector scans are bounded.
     pub fn recall(&self, request: &Recall) -> Result<Vec<Hit>> {
+        let _snapshot = self.conn.unchecked_transaction()?;
+        self.recall_snapshot(request)
+    }
+    pub(crate) fn recall_snapshot(&self,request:&Recall)->Result<Vec<Hit>> {
         ensure!(
             request.query.len() <= MAX_TEXT
                 && request.limit <= 100
@@ -342,7 +346,6 @@ impl Engine {
         if request.limit == 0 || request.byte_budget == 0 {
             return Ok(vec![]);
         }
-        let _snapshot = self.conn.unchecked_transaction()?;
         let stamp = now();
         let mut scores: HashMap<i64, f64> = HashMap::new();
         let terms = request

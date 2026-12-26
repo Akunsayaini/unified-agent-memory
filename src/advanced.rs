@@ -277,12 +277,13 @@ impl Engine {
     }
     /// Similarity is only a review signal; never automatically merge or discard contradictory statements.
     pub fn duplicate_candidates(&self, query: &Recall) -> Result<Vec<DuplicateCandidate>> {
+        let _snapshot = self.conn.unchecked_transaction()?;
         let mut q = query.clone();
         q.limit = 100;
         q.byte_budget = 1024 * 1024;
         let a = tokens(&q.query);
         let mut out = Vec::new();
-        for hit in self.recall(&q)? {
+        for hit in self.recall_snapshot(&q)? {
             let lexical = overlap(&a, &tokens(&hit.memory.content));
             let semantic = if let Some(v) = &q.vector {
                 let bytes:Option<Vec<u8>>=self.conn.query_row("SELECT vector FROM vectors WHERE memory_id=?1 AND model=?2 AND dimensions=?3",params![hit.memory.id,v.model,v.values.len() as i64],|r|r.get(0)).optional()?;
@@ -322,6 +323,7 @@ impl Engine {
         if request.limit == 0 || request.byte_budget == 0 {
             return Ok(vec![]);
         }
+        let _snapshot = self.conn.unchecked_transaction()?;
         let mut scores: HashMap<i64, (Memory, f64)> = HashMap::new();
         let mut lex = request.clone();
         lex.vector = None;
@@ -347,10 +349,10 @@ impl Engine {
         let lexical = if request.query.trim().is_empty() && request.vector.is_some() {
             vec![]
         } else {
-            self.recall(&lex)?
+            self.recall_snapshot(&lex)?
         };
         let vector = if request.vector.is_some() {
-            self.recall(&vecq)?
+            self.recall_snapshot(&vecq)?
         } else {
             vec![]
         };
