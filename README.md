@@ -2,7 +2,7 @@
 
 A small, local-first memory engine that lets AI agents remember useful information across sessions and retrieve only what is relevant.
 
-**Status: experimental v0.5.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
+**Status: experimental v0.5.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See the [40-item acceptance checklist](docs/ACCEPTANCE.md) and [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
 
 [![CI](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml)
 

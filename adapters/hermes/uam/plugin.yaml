@@ -1,0 +1,7 @@
+name: uam
+version: 0.5.0
+description: Local fixed-scope UAM recall with opt-in user-note capture
+hooks:
+  - on_session_end
+  - on_session_switch
+  - on_pre_compress
