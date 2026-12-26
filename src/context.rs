@@ -56,7 +56,7 @@ impl Engine {
         let mut used = HashSet::new();
         let mut truncated = false;
         let pinned: Vec<Memory> = {
-            let sql=format!("SELECT {FIELDS} FROM memories m WHERE m.scope=?1 AND m.pinned=1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) ORDER BY m.id LIMIT 33");
+            let sql=format!("SELECT {FIELDS} FROM memories m WHERE m.scope=?1 AND m.pinned=1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL) ORDER BY m.id LIMIT 33");
             let mut st = self.conn.prepare(&sql)?;
             let rows = st.query_map(params![self.scope, now()], read_memory)?;
             rows.collect::<rusqlite::Result<_>>()?

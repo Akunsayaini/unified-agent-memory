@@ -98,6 +98,8 @@ enum Command {
         id: i64,
         #[arg(long)]
         queue_learning: bool,
+        #[arg(long)]
+        queue_consolidation: bool,
     },
     SessionForget {
         id: i64,
@@ -200,6 +202,8 @@ enum Command {
         budget: usize,
     },
     Doctor,
+    QueueConsolidation { session: i64 },
+    RunConsolidation,
     QueueExtraction { session: i64, #[arg(long,default_value_t=0)] after_event: i64 },
     WorkJobs { #[arg(long,default_value_t=100)] limit: usize },
     CancelWork { id: i64 },
@@ -309,6 +313,22 @@ enum Command {
     Serve,
 }
 fn main() -> Result<()> {
+    // Windows reserves a smaller default main stack; clap/serde debug dispatch is deep.
+    #[cfg(windows)]
+    {
+        std::thread::Builder::new()
+            .name("uam-cli".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(run)?
+            .join()
+            .map_err(|_| anyhow::anyhow!("CLI worker panicked"))?
+    }
+    #[cfg(not(windows))]
+    {
+        run()
+    }
+}
+fn run() -> Result<()> {
     let cli = Cli::parse();
     let mut e = Engine::open(&cli.db, &cli.scope)?;
     let result = match cli.command {
@@ -358,10 +378,11 @@ fn main() -> Result<()> {
             json!({"backed_up":true})
         }
         Command::SessionStart { title } => json!(e.start_session(&title)?),
-        Command::SessionClose { id, queue_learning } => {
+        Command::SessionClose { id, queue_learning, queue_consolidation } => {
             e.close_session(id)?;
             let job_id=if queue_learning {Some(e.schedule_extraction(id,0)?)}else{None};
-            json!({"closed":true,"job_id":job_id})
+            let consolidation_job_id=if queue_consolidation{Some(e.schedule_session_consolidation(id)?)}else{None};
+            json!({"closed":true,"job_id":job_id,"consolidation_job_id":consolidation_job_id})
         }
         Command::SessionForget { id } => json!({"deleted":e.forget_session(id)?}),
         Command::Observe {
@@ -455,6 +476,8 @@ fn main() -> Result<()> {
         Command::WorkJobs{limit} => json!(e.work_jobs(limit)?),
         Command::CancelWork{id} => json!({"cancelled":e.cancel_work(id)?}),
         Command::RunExtraction{provider,provider_arg,timeout_seconds} => json!(e.run_extraction(&mut uam::maintenance::CommandExtractor{program:provider,args:provider_arg,timeout:std::time::Duration::from_secs(timeout_seconds)})?),
+        Command::QueueConsolidation{session} => json!({"job_id":e.schedule_session_consolidation(session)?}),
+        Command::RunConsolidation => json!(e.run_session_consolidation()?),
         Command::Doctor => json!(e.doctor()?),
         Command::Archive { id } => {
             e.archive(id)?;

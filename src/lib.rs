@@ -127,7 +127,7 @@ fn read_memory(r: &rusqlite::Row<'_>) -> rusqlite::Result<Memory> {
 }
 const FIELDS: &str =
     "m.id,m.scope,m.kind,m.content,m.source,m.created_at,m.version,m.pinned,m.expires_at";
-const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1 AND NOT EXISTS (SELECT 1 FROM archived a WHERE a.memory_id=m.id)";
+const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1 AND NOT EXISTS (SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL)";
 
 pub struct Engine {
     conn: Connection,

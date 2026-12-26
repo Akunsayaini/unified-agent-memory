@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS extraction_results(
  PRIMARY KEY(event_id,kind,content_hash)
 );
 CREATE TRIGGER IF NOT EXISTS remove_session_jobs BEFORE DELETE ON sessions BEGIN
- DELETE FROM work_queue WHERE scope=old.scope AND subject_id=old.id AND kind='extract_session';
+ DELETE FROM work_queue WHERE scope=old.scope AND subject_id=old.id AND kind IN ('extract_session','consolidate_session');
 END;
 PRAGMA user_version=5;
 COMMIT;

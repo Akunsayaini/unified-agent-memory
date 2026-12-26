@@ -118,3 +118,54 @@ impl Engine{
         tx.commit()?;Ok(result)
     }
 }
+
+
+impl Engine {
+    pub fn schedule_session_consolidation(&self,session:i64)->Result<i64>{
+        let closed:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?1 AND scope=?2 AND closed_at IS NOT NULL)",params![session,self.scope],|r|r.get(0))?;
+        ensure!(closed,"session must exist and be closed");
+        let key=session.to_string();
+        self.conn.execute("INSERT OR IGNORE INTO work_queue(scope,kind,subject_id,idempotency_key,created_at) VALUES(?1,'consolidate_session',?2,?3,?4)",params![self.scope,session,key,now()])?;
+        Ok(self.conn.query_row("SELECT id FROM work_queue WHERE scope=?1 AND kind='consolidate_session' AND idempotency_key=?2",params![self.scope,key],|r|r.get(0))?)
+    }
+    /// Deterministic, evidence-preserving consolidation of up to 16 linked episodic records.
+    /// This bounded transaction never calls a model. Original records remain intact.
+    pub fn run_session_consolidation(&mut self)->Result<Option<WorkJob>>{
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let job:Option<(i64,i64)>=tx.query_row("SELECT id,subject_id FROM work_queue WHERE scope=?1 AND kind='consolidate_session' AND state='pending' ORDER BY id LIMIT 1",[&self.scope],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+        let Some((id,session))=job else{return Ok(None);};
+        let mut rows:Vec<(i64,String,Option<i64>)>={
+            let mut st=tx.prepare("SELECT DISTINCT m.id,m.content,m.expires_at FROM memories m JOIN learned_from l ON l.memory_id=m.id JOIN events e ON e.id=l.event_id WHERE m.scope=?1 AND e.session_id=?2 AND m.kind='episodic' AND (m.expires_at IS NULL OR m.expires_at>?3) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) ORDER BY m.id LIMIT 16")?;
+            let rows=st.query_map(params![self.scope,session,now()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let mut content=String::new();
+        let mut selected=Vec::new();
+        let mut expiry:Option<i64>=None;
+        for (mid,text,until) in rows.drain(..){
+            let line=format!("[memory:{mid}] {text}\n");
+            if content.len()+line.len()>MAX_TEXT{break;}
+            content.push_str(&line);selected.push(mid);
+            if let Some(t)=until{expiry=Some(expiry.map_or(t,|old|old.min(t)));}
+        }
+        let mut count=0;
+        if selected.len()>=2{
+            let content=content.trim();
+            validate_text(content,MAX_TEXT)?;
+            let source=format!("session:{session}:deterministic_bundle");
+            let h=hash(content);
+            count=tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,'semantic',?2,?3,?4,?5,?6) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,content,source,h,now(),expiry])?;
+            if count==1{
+                let derived=tx.last_insert_rowid();
+                tx.execute("INSERT INTO evidence VALUES(?1,?2)",params![derived,source])?;
+                for mid in selected{
+                    tx.execute("INSERT INTO derivations(source_id,derived_id) VALUES(?1,?2)",params![mid,derived])?;
+                    tx.execute("INSERT INTO evidence VALUES(?1,?2)",params![derived,format!("memory:{mid}")])?;
+                }
+            }
+        }
+        tx.execute("UPDATE work_queue SET state='completed',attempts=attempts+1,result_count=?1 WHERE id=?2",params![count as i64,id])?;
+        let result=tx.query_row("SELECT id,subject_id,state,attempts,result_count FROM work_queue WHERE id=?1",[id],read_job)?;
+        tx.commit()?;Ok(Some(result))
+    }
+}
