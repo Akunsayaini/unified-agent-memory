@@ -1,5 +1,7 @@
 # Memory lifecycle
 
+[Documentation](README.md) · [Project home](../README.md)
+
 The engine does not automatically ingest private chat logs. A trusted caller explicitly creates sessions and records authorized events. The event classifications are user_instruction, verified_observation, task_outcome and note. Only the first three can be promoted with --learn-kind. A classification is an assertion by the caller, not proof of factual accuracy. Secrets and unverified model claims must be excluded by the host.
 
 ## Sessions

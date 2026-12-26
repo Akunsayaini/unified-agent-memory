@@ -1,5 +1,7 @@
 # Context packing and review
 
+[Documentation](README.md) · [Project home](../README.md)
+
 ## Context
 
 ```sh

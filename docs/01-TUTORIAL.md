@@ -1,6 +1,7 @@
 # UAM tutorial: from your first memory to an AI agent
 
-[Home](../README.md) · [Agent setup](INTEGRATION.md) · [Developer guide](DEVELOPMENT.md)
+[Documentation](README.md) · [Project home](../README.md)
+
 
 ## 1. What is UAM?
 
@@ -139,7 +140,7 @@ Start with read-only access. First initialize your private database and store an
 
 Merge the snippet into the agent's own configuration; do not overwrite unrelated settings. Restart or reconnect the agent. Ask: "Use the UAM memory recall tool to find our rule about committing." Check that it calls UAM and not just its own built-in memory.
 
-The read-only server exposes recall, get and context. To enable writes, explicitly remove --read-only only for a trusted agent and authorize particular write operations. Native automatic capture is separate and opt-in. See [agent setup](INTEGRATION.md) and the [verified compatibility matrix](COMPATIBILITY.md).
+The read-only server exposes recall, get and context. To enable writes, explicitly remove --read-only only for a trusted agent and authorize particular write operations. Native automatic capture is separate and opt-in. See [agent setup](02-INTEGRATION.md) and the [verified compatibility matrix](10-COMPATIBILITY.md).
 
 ## 5. Choose a search mode
 
@@ -150,7 +151,7 @@ The read-only server exposes recall, get and context. To enable writes, explicit
 | Adaptive (default) | Skip embedding when the keyword result count is sufficient |
 | Advanced | Weighted ranking and optional relationship expansion |
 
-Without an embedding provider, default recall remains keyword-based. For optional offline semantic search, follow [the embedding guide](EMBEDDINGS.md). Embedding models are not bundled. For tasks, reviewed summaries, exact tokenizer integration, and extraction jobs, see [advanced workflows](ADVANCED.md).
+Without an embedding provider, default recall remains keyword-based. For optional offline semantic search, follow [the embedding guide](03-EMBEDDINGS.md). Embedding models are not bundled. For tasks, reviewed summaries, exact tokenizer integration, and extraction jobs, see [advanced workflows](04-ADVANCED.md).
 
 ## 6. Troubleshooting
 
@@ -164,4 +165,4 @@ Without an embedding provider, default recall remains keyword-based. For optiona
 | Embedding search returns keyword hits | Check model ID, indexed vectors, provider configuration and fallback reason |
 | Memory was deleted but is still visible | Check agent-native memory, caches, backups and prior conversation context |
 
-Keep secrets out of the database. For more information, see [security](SECURITY.md), [lifecycle](LIFECYCLE.md) and [development](DEVELOPMENT.md).
+Keep secrets out of the database. For more information, see [security](07-SECURITY.md), [lifecycle](06-LIFECYCLE.md) and [development](08-DEVELOPMENT.md).

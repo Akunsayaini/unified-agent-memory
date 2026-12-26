@@ -1,5 +1,7 @@
 # Agent setup
 
+[Documentation](README.md) · [Project home](../README.md)
+
 This release provides one shared executable, an experimental MCP stdio server and an opt-in Pi-compatible context hook, not five native memory replacements; Hermes also has an experimental native provider. Copyable configurations are in [adapters](../adapters/README.md). Each agent retains its own context and native memory. Test on a disposable database first. Do not grant a model unrestricted shell access solely to use UAM.
 
 ## Common setup
@@ -55,7 +57,7 @@ Consult [ZeroClaw documentation](https://docs.zeroclaw.com/) for your installed 
 
 ## Oh My Pi
 
-Consult [Oh My Pi](https://github.com/can1357/oh-my-pi) for your version's MCP or extension setup. Register the common stdio command if supported. Otherwise use a CLI tool/skill. The Pi-compatible context hook may also be loaded on Oh My Pi versions supporting that event; verify compatibility before use. UAM does not replace Mnemopi or Hindsight natively. The pinned client successfully requested UAM's MCP tool catalog over ACP; full model-task and lifecycle tests remain open.
+Consult [Oh My Pi](https://github.com/can1357/oh-my-pi) for your version's MCP or extension setup. Register the common stdio command if supported. Otherwise use a CLI tool/skill. The Pi-compatible context hook may also be loaded on Oh My Pi versions supporting that event; verify compatibility before use. UAM does not replace Mnemopi or Hindsight natively. The pinned client requested UAM's MCP catalog over ACP; full model-task and lifecycle tests remain open.
 
 ## Agent instructions
 
@@ -69,9 +71,9 @@ Add the following instructions to a trusted project configuration if appropriate
 
 ## Verify
 
-After deliberately enabling writes, ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. See [compatibility matrix](COMPATIBILITY.md) for pinned releases, protocol tests and real-client discovery status. Remove --read-only only to allow authorized writes.
+After deliberately enabling writes, ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. See [compatibility matrix](10-COMPATIBILITY.md) for pinned releases, protocol tests and real-client discovery status. Remove --read-only only to allow authorized writes.
 
 
 ## SDK and capture
 
-See [advanced workflows](ADVANCED.md) and [adapter setup](../adapters/README.md). Capture is disabled unless explicitly enabled; use a private database and trusted fixed scope. The read-only MCP server now requires a previously initialized schema.
+See [advanced workflows](04-ADVANCED.md) and [adapter setup](../adapters/README.md). Capture is disabled unless explicitly enabled; use a private database and trusted fixed scope. The read-only MCP server now requires a previously initialized schema.

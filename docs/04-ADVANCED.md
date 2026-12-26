@@ -1,5 +1,7 @@
 # Advanced workflows
 
+[Documentation](README.md) · [Project home](../README.md)
+
 All commands accept --db and --scope. Use actual ids returned by the preceding operation.
 
 ## Runtime configuration

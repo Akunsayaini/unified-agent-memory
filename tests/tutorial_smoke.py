@@ -9,7 +9,7 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
 binary = str(pathlib.Path(sys.argv[1]).resolve())
-tutorial = (root / "docs/TUTORIAL.md").read_text(encoding="utf-8")
+tutorial = (root / "docs/01-TUTORIAL.md").read_text(encoding="utf-8")
 section = tutorial.split("<!-- tutorial-smoke:start -->", 1)[1].split("<!-- tutorial-smoke:end -->", 1)[0]
 commands = [line for block in re.findall(r"```sh\n(.*?)```", section, re.S) for line in block.splitlines() if line.startswith("uam ")]
 assert len(commands) == 17, commands

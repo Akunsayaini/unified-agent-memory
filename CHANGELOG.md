@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (experimental)
+
+- Beginner and developer guides; numbered documentation filenames and concise README navigation.
+- Atomic private backup creation and stricter JSON-RPC input validation.
+- Executable tutorial, protocol robustness and previous-release migration tests.
+
 ## 0.5.0 (experimental)
 
 - Structured facts and conflict review, weighted retrieval, Int8 vectors, archival and task-safe compaction.

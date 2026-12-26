@@ -1,6 +1,6 @@
 # Developer guide
 
-[Home](../README.md) · [Tutorial](TUTORIAL.md) · [Contributing](../CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[Documentation](README.md) · [Project home](../README.md)
 
 This guide explains how to work on UAM, not just how to use it.
 
@@ -38,7 +38,7 @@ Use a disposable database for experiments. Build output goes under target/. The 
 | tests/, examples/ | Regression tests and benchmark executables |
 | .github/workflows/ | CI, integration, evaluation and publishing |
 
-See [architecture](ARCHITECTURE.md) for details.
+See [architecture](09-ARCHITECTURE.md) for details.
 
 ## 3. How a request moves through the engine
 
@@ -97,13 +97,13 @@ The pinned real-client and ONNX workflows install their own dependencies and dow
 
 ## 6. Measure instead of guessing
 
-Benchmark on labeled queries, with identical data and budgets for each retrieval strategy. Report recall@k, MRR, latency, embedding calls and the exact model and dataset revisions. Retrieval latency excludes embedding inference unless explicitly included. Never present synthetic results as real task accuracy. See [evaluation](EVALUATION.md).
+Benchmark on labeled queries, with identical data and budgets for each retrieval strategy. Report recall@k, MRR, latency, embedding calls and the exact model and dataset revisions. Retrieval latency excludes embedding inference unless explicitly included. Never present synthetic results as real task accuracy. See [evaluation](11-EVALUATION.md).
 
 ## 7. Release process
 
 A pull request must pass the checks for its exact head commit. The main-branch CI builds artifacts for three platforms and publishes a new experimental tag when its Cargo version has not already been released. Update Cargo.toml and the package entry in Cargo.lock together for a new version. The release workflow generates SHA-256 sums and GitHub build attestations.
 
-Check the uploaded binaries, matching checksums, provenance and migration tests before declaring a release verified. Stable v1.0 additionally requires the unresolved [acceptance gates](ACCEPTANCE.md). Do not close Issue #1 simply because the core builds.
+Check the uploaded binaries, matching checksums, provenance and migration tests before declaring a release verified. Stable v1.0 additionally requires the unresolved [acceptance gates](13-ACCEPTANCE.md). Do not close Issue #1 simply because the core builds.
 
 ## 8. Report a problem
 

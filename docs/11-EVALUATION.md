@@ -1,5 +1,7 @@
 # Evaluation protocol
 
+[Documentation](README.md) · [Project home](../README.md)
+
 Never infer memory quality from an agent's RAM consumption or coding success alone.
 
 ## Reproduce the included smoke benchmark

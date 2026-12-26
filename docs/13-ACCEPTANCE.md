@@ -1,5 +1,7 @@
 # Specification acceptance checklist
 
+[Documentation](README.md) · [Project home](../README.md)
+
 This is the explicit 40-item tracker for the original 10-phase blueprint. A feature is implemented when code exists and a gate is verified only when the corresponding test has completed successfully. The status of workflow runs is authoritative.
 
 | Phase | Item | Implementation / acceptance gate |
@@ -13,7 +15,7 @@ This is the explicit 40-item tracker for the original 10-phase blueprint. A feat
 | 1 | CLI and JSON-RPC | src/main.rs, SDK smoke and malformed-request tests |
 | 1 | Crash and deletion tests | tests/crash_protocol.py, deletion/derivation tests |
 | 2 | Pi TypeScript adapter | adapters/pi/uam.ts |
-| 2 | Session lifecycle | Opt-in start, note/tool capture, close; actual host lifecycle verification remains open |
+| 2 | Session lifecycle | Opt-in start, note/tool capture, close; pinned native lifecycle passed; real host compaction remains open |
 | 2 | Authorized keyword injection | Scoped context hook; real Pi MCP discovery and mock context test |
 | 2 | Durable event ingestion | SDK and observe API, opt-in capture |
 | 3 | Embedding abstraction | CommandProvider, CachedProvider |

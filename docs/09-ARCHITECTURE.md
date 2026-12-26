@@ -1,5 +1,7 @@
 # Architecture
 
+[Documentation](README.md) · [Project home](../README.md)
+
 ## Design boundaries
 
 The executable and library operate on a local SQLite database. The trusted host chooses a database file and one scope when opening an Engine. A scope is not an identity or permission system. There is no network listener, model downloader, or background worker.
@@ -35,6 +37,5 @@ The CLI wraps the library. The line-oriented JSON-RPC server exposes memory.reme
 ## Extension path
 
 Keep the storage and retrieval interfaces stable before adding model-dependent features. The lifecycle implementation adds explicit event learning, linked consolidation, revisions, relations, feedback, a durable prune queue, reviewable event-linked proposals, scoped snapshot transfer and bounded context packing. Embedding providers and a pluggable context counter exist. Optional extraction and consolidation workers, task-safe compaction, configurable ranking and command tokenizer integration are implemented; model-driven semantic synthesis and complete real-client tests remain future work. Each added component must have a deterministic failure path and tests.
-
 
 The advanced module adds fact keys, conflict records, metadata, archive/restore, tasks, summaries and configurable retrieval. Maintenance uses durable, scoped work jobs and reviewed proposals. The config module validates TOML and owns a bounded provider cache. Int8 vector encoding is inferred from blob length; the model id and dimensions must still match.

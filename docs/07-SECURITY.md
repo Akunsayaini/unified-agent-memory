@@ -1,6 +1,6 @@
 # Security and privacy
 
-[Home](../README.md) · [Tutorial](TUTORIAL.md) · [Developer guide](DEVELOPMENT.md)
+[Documentation](README.md) · [Project home](../README.md)
 
 UAM is local-first experimental software. It is not a hardened multi-tenant service or an encrypted database.
 
@@ -28,6 +28,6 @@ Forget deletes linked records and derived content according to the lifecycle rul
 
 ## Verification
 
-The project tests cross-scope access, read-only operations, invalid requests, concurrency, migration and crash recovery. These are regression tests, not an independent security audit. See [acceptance status](ACCEPTANCE.md).
+The project tests cross-scope access, read-only operations, invalid requests, concurrency, migration and crash recovery. These are regression tests, not an independent security audit. See [acceptance status](13-ACCEPTANCE.md).
 
 If you find a vulnerability, use GitHub's private vulnerability reporting if enabled. Otherwise open a minimal issue requesting a private reporting channel, without disclosing secrets or exploitation details.

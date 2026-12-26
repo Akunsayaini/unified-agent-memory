@@ -13,7 +13,7 @@ Set these environment variables in the agent process:
 
 Load pi/uam.ts as a trusted extension using the agent's extension mechanism. It performs a bounded context query only in the configured working directory, injects a nonpersistent custom message before the latest user message, and degrades to normal operation on failure. It does not collect chats or modify the original transcript. A model provider may receive the injected text as part of the prompt, so only enable this for data approved for that provider.
 
-The hook is tested against a mock host, not a pinned real client. MCP protocol tests are separate from native client compatibility. See docs/INTEGRATION.md.
+The hook passed mock tests and a pinned native Pi lifecycle test on the development branch. MCP tests are separate from native lifecycle tests. See [agent setup](../docs/02-INTEGRATION.md).
 
 ## Optional lifecycle capture
 

@@ -1,6 +1,6 @@
 # Contributing to UAM
 
-Read the [developer guide](docs/DEVELOPMENT.md) and [security guide](docs/SECURITY.md) first.
+Read the [developer guide](docs/08-DEVELOPMENT.md) and [security guide](docs/07-SECURITY.md) first.
 
 1. Check existing [issues](https://github.com/Akunsayaini/unified-agent-memory/issues).
 2. Create a focused branch and a minimal reproducible test.
@@ -10,4 +10,4 @@ Read the [developer guide](docs/DEVELOPMENT.md) and [security guide](docs/SECURI
 
 Use synthetic data only in public fixtures. Do not include private logs, databases, tokens or copyrighted datasets without the necessary rights. Contributions are distributed under the repository's MIT license.
 
-For a suspected vulnerability, avoid posting exploit details or secrets in a public issue. See [security](docs/SECURITY.md).
+For a suspected vulnerability, avoid posting exploit details or secrets in a public issue. See [security](docs/07-SECURITY.md).
