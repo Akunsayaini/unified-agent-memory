@@ -7,7 +7,7 @@ The executable and library operate on a local SQLite database. The trusted host 
 ## Storage
 
 - SQLite WAL, FULL synchronous mode, foreign keys, bounded SQLite page cache.
-- Schema version 2 via PRAGMA user_version; version 1 is migrated transactionally, newer unsupported versions are rejected.
+- Schema version 3 via PRAGMA user_version; versions 1 and 2 are migrated transactionally, newer unsupported versions are rejected.
 - Memories have stable local integer ids, kind, content, source, hash, creation timestamp, version, optional expiration and pin flag.
 - Exact deduplication uses trimmed content SHA-256 within a scope and kind. Multiple source labels are recorded in evidence.
 - FTS5 external-content table is synchronized by triggers.
@@ -30,8 +30,8 @@ RRF scores are ranking signals, not probabilities. FTS corpus statistics may inc
 
 Engine::open, remember, get, evidence, update, forget, pin, prune, count, set_vector, recall, backup.
 
-The CLI wraps the library. The line-oriented JSON-RPC server exposes memory.remember, memory.recall, memory.get, memory.stats, memory.revisions, memory.session_start, memory.observe and memory.session_context. MCP stdio exposes memory_remember, memory_recall, memory_get and supports a limited legacy handshake. This is not a complete MCP implementation: no streaming HTTP, resources, prompts, notifications beyond ignored notifications, batch requests, or client-specific compatibility guarantee.
+The CLI wraps the library. The line-oriented JSON-RPC server exposes memory.remember, memory.recall, memory.get, memory.stats, memory.revisions, memory.session_start, memory.observe and memory.session_context. MCP stdio exposes memory_remember, memory_recall, memory_get, memory_context and supports a limited 2024-11-05 through 2025-11-25 legacy handshake. This is not a complete MCP implementation: no streaming HTTP, resources, prompts, notifications beyond ignored notifications, batch requests, or client-specific compatibility guarantee.
 
 ## Extension path
 
-Keep the storage and retrieval interfaces stable before adding model-dependent features. The first lifecycle implementation adds explicit event learning, linked consolidation, revisions, relations, feedback and a durable prune queue. Introduce embedding providers, model-assisted extraction, automatic consolidation, token-aware packing, and native lifecycle adapters independently. Each added component must have a deterministic failure path and tests.
+Keep the storage and retrieval interfaces stable before adding model-dependent features. The lifecycle implementation adds explicit event learning, linked consolidation, revisions, relations, feedback, a durable prune queue, reviewable event-linked proposals, scoped snapshot transfer and bounded context packing. Embedding providers and a pluggable context counter exist. Fully automatic model extraction, consolidation scheduling, tokenizer integrations and tested native lifecycle adapters remain future work. Each added component must have a deterministic failure path and tests.

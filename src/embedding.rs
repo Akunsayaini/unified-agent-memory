@@ -3,7 +3,7 @@ use super::{now, validate_text, validate_vector, Engine, Hit, Recall, Vector, MA
 use anyhow::{ensure, Context, Result};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use std::{collections::VecDeque, fs::File, io::{Read, Seek, SeekFrom, Write}, path::PathBuf, process::{Command, Stdio}, time::Duration};
+use std::{collections::VecDeque, io::{Read, Seek, SeekFrom, Write}, path::PathBuf, process::{Command, Stdio}, time::Duration};
 use wait_timeout::ChildExt;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

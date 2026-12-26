@@ -1,0 +1,5 @@
+mcp_servers:
+  uam:
+    command: uam
+    args: ["--db", "/absolute/private/path/memory.db", "--scope", "example-project", "mcp", "--read-only"]
+    protocol: legacy

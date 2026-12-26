@@ -1,0 +1,9 @@
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS proposals(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL, content TEXT NOT NULL, content_hash TEXT NOT NULL,
+ created_at INTEGER NOT NULL, UNIQUE(event_id,kind,content_hash)
+);
+PRAGMA user_version=3;
+COMMIT;

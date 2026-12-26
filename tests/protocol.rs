@@ -17,6 +17,6 @@ fn mcp_round_trip(){
     let output=String::from_utf8(out.stdout).unwrap();
     let responses:Vec<serde_json::Value>=output.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
     assert_eq!(responses.len(),4);assert_eq!(responses[0]["result"]["protocolVersion"],"2025-03-26");
-    assert_eq!(responses[1]["result"]["tools"].as_array().unwrap().len(),3);
+    assert_eq!(responses[1]["result"]["tools"].as_array().unwrap().len(),4);
     assert!(responses[3]["result"]["content"][0]["text"].as_str().unwrap().contains("unique test fact"));
 }

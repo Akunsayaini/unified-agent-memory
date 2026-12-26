@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "uam": {
+      "type": "stdio",
+      "command": "uam",
+      "args": [
+        "--db",
+        "/absolute/private/path/memory.db",
+        "--scope",
+        "example-project",
+        "mcp",
+        "--read-only"
+      ]
+    }
+  }
+}

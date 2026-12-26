@@ -1,0 +1,11 @@
+# Merge into your existing configuration; do not overwrite other settings.
+[[mcp.servers]]
+name = "uam"
+command = "uam"
+args = ["--db", "/absolute/private/path/memory.db", "--scope", "example-project", "mcp", "--read-only"]
+
+[mcp_bundles.uam_memory]
+servers = ["uam"]
+
+[agents.assistant]
+mcp_bundles = ["uam_memory"]

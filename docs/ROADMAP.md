@@ -7,8 +7,9 @@ The implementation deliberately starts with a small, inspectable engine. Feature
 | 0.1 | SQLite, FTS5, scoped CRUD, evidence, version checks, explicit vectors, CLI, MCP prototype, CI | Implemented, verify CI |
 | 0.2 | Session events, explicit deterministic learning, version history, linked consolidation, relations, feedback, prune jobs | Implemented; verify CI |
 | 0.3 | Provider interface, local command provider example, bounded LRU, batch indexing, adaptive fallback | Implemented; verify CI |
-| Future storage | Vector quantization, measured ranking, scoped import/export | Planned |
-| 0.4 | Evidence-backed extraction, conflict handling and duplicate candidates | Planned |
+| Future storage | Vector quantization, measured ranking | Planned |
+| 0.4 | Evidence-linked candidate queue, review, scoped snapshot transfer, context packer, integration examples | Implemented; verify CI |
+| Future learning | Automatic extraction, semantic conflict handling and duplicate candidates | Planned |
 | 0.5 | Tokenizer-aware context budgets, compaction, cache-aware context assembly | Planned |
 | 0.6 | Durable maintenance queue, incremental consolidation and retention | Planned |
 | 0.7 | Pi native adapter first; OpenCode, Hermes, ZeroClaw, Oh My Pi compatibility tests and adapters | Planned |

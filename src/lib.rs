@@ -7,6 +7,8 @@ use std::{collections::HashMap, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 pub mod lifecycle;
 pub mod embedding;
+pub mod context;
+pub mod proposals;
 
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_VECTOR: usize = 4096;
@@ -96,8 +98,9 @@ impl Engine {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 0 {
             conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version > 2 { bail!("unsupported schema version {version}"); }
+        } else if version > 3 { bail!("unsupported schema version {version}"); }
         if version < 2 { conn.execute_batch(include_str!("schema_v2.sql"))?; }
+        if version < 3 { conn.execute_batch(include_str!("schema_v3.sql"))?; }
         Ok(Self { conn, scope: scope.to_owned() })
     }
     pub fn remember(&mut self, new: NewMemory) -> Result<Memory> {

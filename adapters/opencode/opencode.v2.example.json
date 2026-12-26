@@ -1,0 +1,19 @@
+{
+  "mcp": {
+    "servers": {
+      "uam": {
+        "type": "local",
+        "command": [
+          "uam",
+          "--db",
+          "/absolute/private/path/memory.db",
+          "--scope",
+          "example-project",
+          "mcp",
+          "--read-only"
+        ],
+        "enabled": true
+      }
+    }
+  }
+}

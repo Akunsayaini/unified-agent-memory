@@ -1,6 +1,6 @@
 # Agent setup
 
-This release provides one shared executable and an experimental MCP stdio server, not five native memory replacements. Each agent retains its own context and native memory. Test on a disposable database first. Do not grant a model unrestricted shell access solely to use UAM.
+This release provides one shared executable, an experimental MCP stdio server and an opt-in Pi-compatible context hook, not five native memory replacements. Copyable configurations are in [adapters](../adapters/README.md). Each agent retains its own context and native memory. Test on a disposable database first. Do not grant a model unrestricted shell access solely to use UAM.
 
 ## Common setup
 
@@ -9,14 +9,14 @@ Install UAM as described in the README. Choose an absolute private database path
 Use this executable and argument array for MCP clients:
 
 ```json
-{"command":"uam","args":["--db","/absolute/private/path/memory.db","--scope","example-project","mcp"]}
+{"command":"uam","args":["--db","/absolute/private/path/memory.db","--scope","example-project","mcp","--read-only"]}
 ```
 
 Replace the path and scope. Use uam.exe or its absolute path on Windows. Do not put secrets in the config.
 
 ## Pi
 
-On Pi releases supporting built-in MCP, consult [Pi MCP configuration](https://upd.dev/badlogic/pi-mono/src/branch/stable/packages/coding-agent/docs/mcp.md). Use a local server named uam with the command and args above. Older versions require an MCP extension or CLI use. Native lifecycle injection is not implemented.
+On Pi releases supporting built-in MCP, consult [Pi MCP configuration](https://upd.dev/badlogic/pi-mono/src/branch/stable/packages/coding-agent/docs/mcp.md). Use a local server named uam with the command and args above. Older versions require an MCP extension or CLI use. For optional ephemeral automatic retrieval, see the Pi-compatible hook in [adapters/pi/uam.ts](../adapters/pi/uam.ts). It has mock-host tests, not real-client verification.
 
 ## OpenCode
 
@@ -55,7 +55,7 @@ Consult [ZeroClaw documentation](https://docs.zeroclaw.com/) for your installed 
 
 ## Oh My Pi
 
-Consult [Oh My Pi](https://github.com/can1357/oh-my-pi) for your version's MCP or extension setup. Register the common stdio command if supported. Otherwise use a CLI tool/skill. UAM does not replace Mnemopi or Hindsight natively.
+Consult [Oh My Pi](https://github.com/can1357/oh-my-pi) for your version's MCP or extension setup. Register the common stdio command if supported. Otherwise use a CLI tool/skill. The Pi-compatible context hook may also be loaded on Oh My Pi versions supporting that event; verify compatibility before use. UAM does not replace Mnemopi or Hindsight natively.
 
 ## Agent instructions
 
@@ -69,4 +69,4 @@ Add the following instructions to a trusted project configuration if appropriate
 
 ## Verify
 
-Ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. Test real client protocol compatibility and permissions separately; these examples are not integration test results.
+Ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. The CI includes protocol tests; real client compatibility and permissions must be checked separately. Remove --read-only only to allow authorized writes.
