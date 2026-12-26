@@ -1,13 +1,10 @@
-# Contributing to UAM
+# Contributing
 
-Read the [developer guide](docs/08-DEVELOPMENT.md) and [security guide](docs/07-SECURITY.md) first.
+See [development](docs/04-DEVELOPMENT.md) for build and test commands.
 
-1. Check existing [issues](https://github.com/Akunsayaini/unified-agent-memory/issues).
-2. Create a focused branch and a minimal reproducible test.
-3. Run formatting, locked tests and Clippy; update related documentation.
-4. Open a pull request describing the change, tests and limitations.
-5. Keep experimental and stable claims separate. Never mark an acceptance gate complete without passing evidence.
+- Open focused issues or pull requests with reproducible examples.
+- Add regression tests, run locked tests, rustfmt and Clippy, and update affected docs.
+- Use synthetic or licensed fixtures; redact private data and credentials.
+- Report measured results and limitations.
 
-Use synthetic data only in public fixtures. Do not include private logs, databases, tokens or copyrighted datasets without the necessary rights. Contributions are distributed under the repository's MIT license.
-
-For a suspected vulnerability, avoid posting exploit details or secrets in a public issue. See [security](docs/07-SECURITY.md).
+MIT license. For vulnerabilities see [security](SECURITY.md).

@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml']
   pull_request:
-    paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml', 'src/**', 'docs/COMPATIBILITY.md']
+    paths: ['scripts/client_smoke.py', '.github/workflows/client-smoke.yml', 'src/**', 'docs/02-INTEGRATION.md']
   workflow_dispatch:
 permissions:
   contents: read

@@ -8,10 +8,10 @@ root = pathlib.Path(__file__).resolve().parents[1]
 docs = root / "docs"
 guides = sorted(p.name for p in docs.glob("*.md") if p.name != "README.md")
 errors = []
-if len(guides) != 13 or any(
+if len(guides) != 5 or any(
     not name.startswith(f"{i:02d}-") for i, name in enumerate(guides, 1)
 ):
-    errors.append("Expected 13 guides numbered 01 through 13")
+    errors.append("Expected five guides numbered 01 through 05")
 readme = (root / "README.md").read_text(encoding="utf-8")
 start = readme.split("## Start here\n", 1)[1].split("\n## ", 1)[0]
 if "| **I want to…** | **Guide** |" not in start:

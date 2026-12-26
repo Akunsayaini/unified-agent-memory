@@ -1,45 +1,70 @@
-# Optional semantic retrieval
+# Embeddings and retrieval
 
-[Documentation](README.md) · [Project home](../README.md)
+No embedding model is required for basic search.
 
-The default mode is keyword-only. No Python, embedding model, or network connection is required. Semantic search uses caller-supplied vectors or an explicitly configured trusted local embedding provider.
+| Mode | Retrieval |
+|---|---|
+| minimal | Keyword only |
+| balanced | Hybrid with configured provider and matching vectors |
+| adaptive (default) | Embeddings when keyword results are sparse |
+| advanced | Weighted rank fusion, metadata, optional graph expansion |
 
-## Local provider example
+Defaults: [config/default.toml](../config/default.toml). CLI --db and --scope override TOML. Unknown keys are rejected.
 
-1. Install Python and sentence-transformers in a virtual environment.
-2. Obtain a compatible embedding model separately, review its license, and place it in a local directory. A multilingual E5 model is a reasonable candidate; for E5, use the e5 prefix option.
-3. Choose a stable model identifier that includes the model revision and preprocessing, such as multilingual-e5-small-myrevision-e5. Changing the model or preprocessing requires a new id.
-4. Run the following examples from the repository root. Replace /absolute/model/path and use the correct Python executable for your environment.
+## ONNX setup
+
+Install numpy, onnxruntime and tokenizers. Obtain local model.onnx and tokenizer.json files. [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) was evaluated.
+
+From the repository root:
 
 ```sh
-uam index --provider python --provider-arg providers/local_sentence_transformers.py --provider-arg=--model-dir --provider-arg /absolute/model/path --provider-arg=--prefix --provider-arg e5 --model multilingual-e5-small-myrevision-e5
-uam semantic-recall "previous testing decisions" --provider python --provider-arg providers/local_sentence_transformers.py --provider-arg=--model-dir --provider-arg /absolute/model/path --provider-arg=--prefix --provider-arg e5 --model multilingual-e5-small-myrevision-e5 --always
+uam --db memory.db --scope project index --provider python --provider-arg providers/local_onnx.py --provider-arg=--model --provider-arg /path/model.onnx --provider-arg=--tokenizer --provider-arg /path/tokenizer.json --model bge-small-revision
 ```
 
-Include the same --db and --scope arguments used when writing memories. Repeat index until selected is zero. A batch indexes up to 32 records. No existing vector is overwritten; edits invalidate the previous vector. A concurrent update may cause a stale batch item to be skipped. The example provider loads a local model on each invocation; a persistent in-process provider may be more efficient for long-lived hosts.
+Repeat until selected is zero; maximum batch 32. Use a model ID identifying the exact revision and preprocessing.
+
+Create a private memory.toml:
+
+```toml
+[engine]
+mode = "balanced"
+[storage]
+path = "/absolute/memory.db"
+scope = "project"
+[embeddings]
+enabled = true
+program = "/absolute/python"
+args = ["/absolute/repo/providers/local_onnx.py", "--model", "/path/model.onnx", "--tokenizer", "/path/tokenizer.json", "--family", "bge"]
+model = "bge-small-revision"
+```
+
+```sh
+uam --config memory.toml recall "testing decisions"
+uam --config memory.toml context "testing decisions"
+```
+
+Match database, scope and model ID during indexing and recall. BGE uses CLS pooling; E5 uses --family e5 for masked mean pooling and role prefixes. Alternatively use [local_sentence_transformers.py](../providers/local_sentence_transformers.py) with --model-dir and optional --prefix e5. Providers load local models on invocation.
 
 ## Provider contract
 
-A provider executable receives one JSON object on stdin:
+Read one JSON object from stdin:
 
 ```json
 {"role":"query","inputs":["example"]}
 ```
 
-Return a JSON object on stdout:
+Write one JSON object to stdout:
 
 ```json
 {"vectors":[[0.1,0.2,0.3]]}
 ```
 
-Return one nonzero finite vector per input, consistently dimensioned. The host validates batch size, vector dimensions, model identity, output size and a process timeout. Logs must go to stderr. The command is launched without shell expansion. It is trusted local code: UAM cannot sandbox it or guarantee that it will not send data elsewhere. Temporary files and provider processes may retain sensitive data, so only use trusted providers and protect the OS temporary directory.
+Role: query or passage. One finite nonzero vector per input, consistent dimensions, at most 4096. Logs go to stderr. Programs are trusted, not sandboxed. See [embedding.rs](../src/embedding.rs) for timeouts, provider interface and bounded cache.
 
-## Adaptive recall
+## Ranking
 
-semantic-recall first runs keyword search. If enough results are found it skips embedding inference unless --always is supplied. If the provider is unavailable, no vectors exist, or hybrid retrieval fails, it returns the lexical results and a fallback reason. This is a simple heuristic, not a calibrated confidence estimator. The Rust EmbeddingProvider trait and CachedProvider wrapper support custom in-process providers and role-aware bounded caching.
+FTS5/BM25 + exact cosine search (maximum 10,000 matching vectors). Basic hybrid fuses up to 50 hits per channel using RRF, k=60. Advanced weights are configurable. Scores are not probabilities; no ANN or learned reranker. Edits invalidate vectors. Provider failure can fall back to lexical retrieval.
 
-The Python example is not a packaged model or independently evaluated embedding service. Automated tests include synthetic providers and a separate real BGE ONNX evaluation. See [evaluation](11-EVALUATION.md). Evaluate real semantic recall and model overhead on your own workload before adopting a model.
+`vector ID VERSION JSON` stores Float32; `quantize-vector ID VERSION JSON` stores symmetric Int8. JSON format: {"model":"model-id","values":[0.1,0.2,0.3]}. Int8 uses 75% less raw vector storage, not necessarily total database size.
 
-## Offline ONNX provider
-
-`providers/local_onnx.py` supports BGE CLS pooling and E5 masked mean pooling using a local ONNX model and tokenizer.json; it requires numpy, onnxruntime and tokenizers. It never downloads model files. Specify the executable and arguments in the TOML configuration, including `--model /path/to/model.onnx --tokenizer /path/to/tokenizer.json --family bge`. Include the model revision and preprocessing in the model ID. The optional real semantic evaluation workflow downloads the MIT-licensed BAAI/bge-small-en-v1.5 model, records its resolved commit, and runs offline. Core operation remains model-free.
+[Evaluation](05-EVALUATION.md)
