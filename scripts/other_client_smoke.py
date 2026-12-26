@@ -131,6 +131,8 @@ model_provider = "custom.fixture"
 risk_profile = "fixture"
 mcp_bundles = ["uam_memory"]
 [risk_profiles.fixture]
+level = "supervised"
+auto_approve = ["uam__memory_recall", "tool_search"]
 [[mcp.servers]]
 name = "uam"
 transport = "stdio"
