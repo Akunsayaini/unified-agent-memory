@@ -12,7 +12,7 @@
           "mcp",
           "--read-only"
         ],
-        "enabled": true
+        "protocol": "legacy"
       }
     }
   }

@@ -140,33 +140,45 @@ pub struct Engine {
 impl Engine {
     pub fn open(path: impl AsRef<Path>, scope: &str) -> Result<Self> {
         validate_text(scope, 512)?;
-        let conn = Connection::open(path)?;
+        let path=path.as_ref();
+        #[cfg(unix)]
+        if path != Path::new(":memory:") && !path.exists(){
+            use std::os::unix::fs::OpenOptionsExt;
+            match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path){
+                Ok(_)=>{},
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>{},
+                Err(e)=>return Err(e.into()),
+            }
+        }
+        let mut conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA recursive_triggers=ON; PRAGMA cache_size=-8192;")?;
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 0 {
-            conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version > 5 {
-            bail!("unsupported schema version {version}");
+        let tx=conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let version:i64=tx.query_row("PRAGMA user_version",[],|r|r.get(0))?;
+        ensure!((0..=5).contains(&version),"unsupported schema version {version}");
+        let migrations=[include_str!("schema.sql"),include_str!("schema_v2.sql"),include_str!("schema_v3.sql"),include_str!("schema_v4.sql"),include_str!("schema_v5.sql")];
+        for sql in migrations.iter().skip(version as usize){
+            let sql=sql.trim().strip_prefix("BEGIN IMMEDIATE;").context("missing migration transaction")?.trim().strip_suffix("COMMIT;").context("missing migration commit")?;
+            tx.execute_batch(sql)?;
         }
-        if version < 2 {
-            conn.execute_batch(include_str!("schema_v2.sql"))?;
-        }
-        if version < 3 {
-            conn.execute_batch(include_str!("schema_v3.sql"))?;
-        }
-        if version < 4 {
-            conn.execute_batch(include_str!("schema_v4.sql"))?;
-        }
-        if version < 5 {
-            conn.execute_batch(include_str!("schema_v5.sql"))?;
-        }
+        tx.commit()?;
         Ok(Self {
             conn,
             scope: scope.to_owned(),
         })
     }
-    pub fn remember(&mut self, new: NewMemory) -> Result<Memory> {
+    /// Read-only service mode: the database must already exist and be migrated.
+    pub fn open_read_only(path:impl AsRef<Path>,scope:&str)->Result<Self>{
+        validate_text(scope,512)?;
+        let conn=Connection::open_with_flags(path,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.execute_batch("PRAGMA query_only=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-8192;")?;
+        let version:i64=conn.query_row("PRAGMA user_version",[],|r|r.get(0))?;
+        ensure!(version==5,"initialize or migrate the database with a writable command first");
+        Ok(Self{conn,scope:scope.to_owned()})
+    }
+    pub fn remember(&mut self, mut new: NewMemory) -> Result<Memory> {
+        if new.kind=="working" && new.expires_at.is_none(){new.expires_at=Some(now()+86400);}
         validate_kind(&new.kind)?;
         validate_text(&new.content, MAX_TEXT)?;
         validate_text(&new.source, 1024)?;

@@ -1,4 +1,4 @@
-name: Normalize development sources
+name: Normalize development sources and lockfile
 on:
   push:
     branches: [development/remaining-phases]

@@ -383,7 +383,7 @@ impl Engine {
                     }
                     let m = self.get(other)?;
                     let active: bool = self.conn.query_row(
-                        "SELECT NOT EXISTS(SELECT 1 FROM archived WHERE memory_id=?1)",
+                        "SELECT NOT EXISTS(SELECT 1 FROM archived WHERE memory_id=?1) AND NOT EXISTS(SELECT 1 FROM tasks WHERE memory_id=?1 AND resolved_at IS NOT NULL)",
                         [other],
                         |r| r.get(0),
                     )?;
