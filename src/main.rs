@@ -833,7 +833,8 @@ fn response(
         .as_ref()
         .is_some_and(|id| !(id.is_null() || id.is_string() || id.is_number()));
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
-    if req.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || method.is_empty() || invalid_id {
+    if req.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || method.is_empty() || invalid_id
+    {
         return Some(
             json!({"jsonrpc":"2.0","id":if invalid_id {Value::Null} else {request_id.unwrap_or(Value::Null)},"error":{"code":-32600,"message":"Invalid Request"}}),
         );
