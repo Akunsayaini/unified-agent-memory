@@ -1,0 +1,26 @@
+[engine]
+mode = "adaptive"
+[storage]
+path = "uam.db"
+scope = "default"
+[retrieval]
+limit = 8
+byte_budget = 8192
+[retrieval.ranking]
+keyword_weight = 0.4
+vector_weight = 0.4
+structured_weight = 0.2
+rrf_k = 60.0
+metadata_weight = 0.15
+relationship_weight = 0.0
+lexical_rerank_weight = 0.0
+[embeddings]
+enabled = false
+cache_entries = 256
+cache_bytes = 4194304
+[context]
+byte_budget = 4096
+[learning]
+queue_on_close = false
+[consolidation]
+queue_on_close = false

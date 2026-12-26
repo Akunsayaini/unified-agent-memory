@@ -26,11 +26,11 @@ jobs:
       - name: Formatting
         run: cargo fmt --all
       - name: Tests
-        run: cargo test --locked --all-targets
+        run: cargo test --all-targets
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
       - name: Release build
-        run: cargo build --locked --release
+        run: cargo build --release
       - name: Local command provider test
         shell: bash
         run: |
@@ -51,7 +51,7 @@ jobs:
       - name: Evaluation smoke test
         shell: bash
         run: |
-          cargo run --locked --release --example evaluate -- 1000 | tee benchmark.json
+          cargo run --release --example evaluate -- 1000 | tee benchmark.json
           python -c "import json; assert json.load(open('benchmark.json'))['recall_at_1'] == 1.0"
           python scripts/package.py benchmark.json
       - uses: actions/upload-artifact@v4

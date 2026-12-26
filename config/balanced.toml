@@ -1,0 +1,4 @@
+[engine]
+mode = "balanced"
+[embeddings]
+enabled = false

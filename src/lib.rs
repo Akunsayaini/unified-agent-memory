@@ -11,6 +11,7 @@ use std::{
 
 pub mod advanced;
 pub mod context;
+pub mod config;
 pub mod embedding;
 pub mod lifecycle;
 pub mod maintenance;

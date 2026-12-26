@@ -1,5 +1,5 @@
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
@@ -31,16 +31,19 @@ impl ProviderArgs {
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
-    #[arg(long, global = true, default_value = "uam.db")]
-    db: PathBuf,
-    #[arg(long, global = true, default_value = "default")]
-    scope: String,
+    #[arg(long, global = true)]
+    db: Option<PathBuf>,
+    #[arg(long, global = true)]
+    scope: Option<String>,
+    #[arg(long, global = true)]
+    config: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
 #[derive(Subcommand)]
 enum Command {
     Init,
+    Completion { shell: clap_complete::Shell },
     Remember {
         content: String,
         #[arg(long, default_value = "semantic")]
@@ -202,6 +205,8 @@ enum Command {
         budget: usize,
     },
     Doctor,
+    TokenContext { query: String, #[arg(long)] session: Option<i64>, #[arg(long,default_value_t=2048)] budget: usize, #[arg(long)] counter: PathBuf, #[arg(long,allow_hyphen_values=true)] counter_arg: Vec<String> },
+    TokenCompact { session: i64, #[arg(long,default_value_t=4096)] budget: usize, #[arg(long)] counter: PathBuf, #[arg(long,allow_hyphen_values=true)] counter_arg: Vec<String> },
     QueueConsolidation { session: i64 },
     RunConsolidation,
     QueueExtraction { session: i64, #[arg(long,default_value_t=0)] after_event: i64 },
@@ -330,9 +335,18 @@ fn main() -> Result<()> {
 }
 fn run() -> Result<()> {
     let cli = Cli::parse();
-    let mut e = Engine::open(&cli.db, &cli.scope)?;
+    if let Command::Completion { shell } = &cli.command {
+        clap_complete::generate(*shell, &mut Cli::command(), "uam", &mut std::io::stdout());
+        return Ok(());
+    }
+    let config = cli.config.as_ref().map(|p| uam::config::Config::load(p)).transpose()?.unwrap_or_default();
+    let db = cli.db.unwrap_or_else(|| config.storage.path.clone());
+    let scope = cli.scope.unwrap_or_else(|| config.storage.scope.clone());
+    let mut runtime = uam::config::Runtime::new(config)?;
+    let mut e = Engine::open(&db, &scope)?;
     let result = match cli.command {
         Command::Init => json!({"initialized":true}),
+        Command::Completion { .. } => unreachable!(),
         Command::Remember {
             content,
             kind,
@@ -350,7 +364,7 @@ fn run() -> Result<()> {
             limit,
             byte_budget,
             vector,
-        } => json!(e.recall(&Recall {
+        } => json!(runtime.recall(&e, Recall {
             query,
             kind,
             limit,
@@ -368,7 +382,7 @@ fn run() -> Result<()> {
         Command::Pin { id } => json!(e.pin(id, true)?),
         Command::Unpin { id } => json!(e.pin(id, false)?),
         Command::Prune => json!({"deleted":e.prune()?}),
-        Command::Stats => json!({"scope":cli.scope,"records":e.count()?}),
+        Command::Stats => json!({"scope":scope,"records":e.count()?}),
         Command::Vector { id, version, json } => {
             e.set_vector(id, version, &serde_json::from_str::<Vector>(&json)?)?;
             json!({"stored":true})
@@ -380,8 +394,8 @@ fn run() -> Result<()> {
         Command::SessionStart { title } => json!(e.start_session(&title)?),
         Command::SessionClose { id, queue_learning, queue_consolidation } => {
             e.close_session(id)?;
-            let job_id=if queue_learning {Some(e.schedule_extraction(id,0)?)}else{None};
-            let consolidation_job_id=if queue_consolidation{Some(e.schedule_session_consolidation(id)?)}else{None};
+            let job_id=if queue_learning || runtime.config.learning.queue_on_close {Some(e.schedule_extraction(id,0)?)}else{None};
+            let consolidation_job_id=if queue_consolidation || runtime.config.consolidation.queue_on_close{Some(e.schedule_session_consolidation(id)?)}else{None};
             json!({"closed":true,"job_id":job_id,"consolidation_job_id":consolidation_job_id})
         }
         Command::SessionForget { id } => json!({"deleted":e.forget_session(id)?}),
@@ -478,6 +492,8 @@ fn run() -> Result<()> {
         Command::RunExtraction{provider,provider_arg,timeout_seconds} => json!(e.run_extraction(&mut uam::maintenance::CommandExtractor{program:provider,args:provider_arg,timeout:std::time::Duration::from_secs(timeout_seconds)})?),
         Command::QueueConsolidation{session} => json!({"job_id":e.schedule_session_consolidation(session)?}),
         Command::RunConsolidation => json!(e.run_session_consolidation()?),
+        Command::TokenContext{query,session,budget,counter,counter_arg} => json!(e.pack_context(&query,session,budget,&uam::context::CommandCounter{program:counter,args:counter_arg,timeout:std::time::Duration::from_secs(30)})?),
+        Command::TokenCompact{session,budget,counter,counter_arg} => json!(e.compact_session(session,budget,&uam::context::CommandCounter{program:counter,args:counter_arg,timeout:std::time::Duration::from_secs(30)})?),
         Command::Doctor => json!(e.doctor()?),
         Command::Archive { id } => {
             e.archive(id)?;
@@ -567,8 +583,8 @@ fn run() -> Result<()> {
         Command::ConsolidateEvents { sources, kind } => {
             json!(e.consolidate_exact_events(&sources, &kind)?)
         }
-        Command::Mcp { read_only } => return serve(&mut e, true, read_only),
-        Command::Serve => return serve(&mut e, false, false),
+        Command::Mcp { read_only } => return serve(&mut e, &mut runtime, true, read_only),
+        Command::Serve => return serve(&mut e, &mut runtime, false, false),
     };
     println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
@@ -578,15 +594,16 @@ fn id(p: &Value) -> Result<i64> {
         .and_then(Value::as_i64)
         .ok_or_else(|| anyhow::anyhow!("integer id required"))
 }
-fn dispatch(e: &mut Engine, method: &str, p: Value) -> Result<Value> {
+fn dispatch(e: &mut Engine, runtime: &mut uam::config::Runtime, method: &str, p: Value) -> Result<Value> {
     match method {
         "memory.remember" => Ok(json!(e.remember(serde_json::from_value(p)?)?)),
-        "memory.recall" => Ok(json!(e.recall(&serde_json::from_value(p)?)?)),
+        "memory.recall" => Ok(json!(runtime.recall(e, serde_json::from_value(p)?)?)),
         "memory.get" => {
             let i = id(&p)?;
             Ok(json!({"memory":e.get(i)?,"evidence":e.evidence(i)?}))
         }
         "memory.update" => {
+            runtime.clear_cache();
             let version = p
                 .get("version")
                 .and_then(Value::as_i64)
@@ -601,7 +618,7 @@ fn dispatch(e: &mut Engine, method: &str, p: Value) -> Result<Value> {
                 .ok_or_else(|| anyhow::anyhow!("source required"))?;
             Ok(json!(e.update(id(&p)?, version, content, source)?))
         }
-        "memory.forget" => Ok(json!({"deleted":e.forget(id(&p)?)?})),
+        "memory.forget" => { runtime.clear_cache(); Ok(json!({"deleted":e.forget(id(&p)?)?})) },
         "memory.feedback" => Ok(json!(e.feedback(
             id(&p)?,
             p.get("helpful")
@@ -612,7 +629,7 @@ fn dispatch(e: &mut Engine, method: &str, p: Value) -> Result<Value> {
         "memory.context" => Ok(json!(e.pack_context(
             p.get("query").and_then(Value::as_str).unwrap_or(""),
             None,
-            4096,
+            runtime.config.context.byte_budget,
             &uam::context::Bytes
         )?)),
         "memory.revisions" => Ok(json!(e.revisions(id(&p)?)?)),
@@ -659,7 +676,7 @@ fn definitions(read_only: bool) -> Value {
     }
     tools
 }
-fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Value> {
+fn response(e: &mut Engine, runtime: &mut uam::config::Runtime, req: Value, mcp: bool, read_only: bool) -> Option<Value> {
     let request_id = req.get("id").cloned();
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
     if req.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || method.is_empty() {
@@ -688,7 +705,7 @@ fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Va
                     "memory_context" => "memory.context",
                     _ => "",
                 };
-                let result = dispatch(e, mapped, p.get("arguments").cloned().unwrap_or(json!({})));
+                let result = dispatch(e, runtime, mapped, p.get("arguments").cloned().unwrap_or(json!({})));
                 Ok(match result {
                     Ok(v) => json!({"content":[{"type":"text","text":v.to_string()}]}),
                     Err(_) => {
@@ -703,7 +720,7 @@ fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Va
             }
         }
     } else {
-        dispatch(e, method, p)
+        dispatch(e, runtime, method, p)
     };
     Some(match result {
         Ok(v) => json!({"jsonrpc":"2.0","id":request_id,"result":v}),
@@ -712,7 +729,7 @@ fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Va
         }
     })
 }
-fn serve(e: &mut Engine, mcp: bool, read_only: bool) -> Result<()> {
+fn serve(e: &mut Engine, runtime: &mut uam::config::Runtime, mcp: bool, read_only: bool) -> Result<()> {
     let stdin = io::stdin();
     let mut out = io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -723,7 +740,7 @@ fn serve(e: &mut Engine, mcp: bool, read_only: bool) -> Result<()> {
             )
         } else {
             match serde_json::from_str(&line) {
-                Ok(req) => response(e, req, mcp, read_only),
+                Ok(req) => response(e, runtime, req, mcp, read_only),
                 Err(_) => Some(
                     json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}),
                 ),

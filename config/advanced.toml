@@ -1,0 +1,4 @@
+[engine]
+mode = "advanced"
+[embeddings]
+enabled = false
