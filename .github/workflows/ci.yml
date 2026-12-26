@@ -24,13 +24,13 @@ jobs:
       - name: Toolchain
         run: rustup show
       - name: Formatting
-        run: cargo fmt --all
+        run: cargo fmt --all -- --check
       - name: Tests
-        run: cargo test --all-targets
+        run: cargo test --locked --all-targets
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: Release build
-        run: cargo build --release
+        run: cargo build --locked --release
       - name: Local command provider test
         shell: bash
         run: |
@@ -54,14 +54,14 @@ jobs:
       - name: Evaluation smoke test
         shell: bash
         run: |
-          cargo run --release --example evaluate -- 1000 | tee benchmark.json
+          cargo run --locked --release --example evaluate -- 1000 | tee benchmark.json
           python -c "import json; assert json.load(open('benchmark.json'))['recall_at_1'] == 1.0"
           python scripts/package.py benchmark.json
       - name: Comparative synthetic retrieval
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          cargo build --release --example evaluate_full
+          cargo build --locked --release --example evaluate_full
           python scripts/measure_linux.py target/release/examples/evaluate_full 1000 | tee dist/uam-linux-comparative.json
       - uses: actions/upload-artifact@v4
         with:

@@ -58,7 +58,8 @@ def main():
             candidates=[p for p in root.rglob("opencode") if p.is_file()]
             if not candidates:raise RuntimeError("OpenCode executable missing")
             candidates[0].chmod(0o755)
-            (root/"opencode.json").write_text(json.dumps({"mcp":{"servers":{"uam":{"type":"local","command":[binary]+args,"protocol":"legacy"}}}}))
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            run([str(candidates[0]),"mcp","add","uam","--global","--",binary,*args],root,env)
             output=run([str(candidates[0]),"mcp","list"],root,env)
         else:raise ValueError(kind)
         if "uam" not in output.lower() or "connected" not in output.lower() or "disconnected" in output.lower():
