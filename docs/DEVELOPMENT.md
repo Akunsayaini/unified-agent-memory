@@ -70,7 +70,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --release
 ```
 
-The additional executable tutorial and protocol tests are included in [PR #3](https://github.com/Akunsayaini/unified-agent-memory/pull/3). Once those files are present in your checkout, run `python tests/tutorial_smoke.py target/release/uam` to execute the tutorial's actual commands. On Windows add .exe to the binary path.
+Run `python tests/tutorial_smoke.py target/release/uam` to execute the tutorial's actual commands. On Windows add .exe to the binary path.
 
 Other important checks (from repository root):
 
@@ -79,8 +79,8 @@ Other important checks (from repository root):
 | Python SDK | python tests/sdk_smoke.py target/release/uam |
 | Provider configuration | python tests/command_provider.py target/release/uam |
 | Crash and restore | python tests/crash_protocol.py target/release/uam |
-| Protocol robustness (PR #3) | python tests/protocol_robustness.py target/release/uam |
-| Documentation links (PR #3) | python scripts/check_docs.py |
+| Protocol robustness | python tests/protocol_robustness.py target/release/uam |
+| Documentation links | python scripts/check_docs.py |
 | Synthetic retrieval | cargo run --locked --release --example evaluate -- 1000 |
 | Comparative ablation | cargo run --locked --release --example evaluate_full -- 1000 |
 

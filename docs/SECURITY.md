@@ -22,7 +22,7 @@ UAM is local-first experimental software. It is not a hardened multi-tenant serv
 
 ## Backups and deletion
 
-Use a new backup destination inside a private directory. The backup includes every scope. On Unix, newly created database files request restrictive permissions. Check backup permissions separately; explicit restrictive backup creation is included in [PR #3](https://github.com/Akunsayaini/unified-agent-memory/pull/3). On Windows protect the containing directory using appropriate ACLs. Existing files may have different permissions.
+Use a new backup destination inside a private directory. The backup includes every scope. Unix database and newly created backup files use restrictive permissions; on Windows protect the containing directory using appropriate ACLs. Existing files may have different permissions.
 
 Forget deletes linked records and derived content according to the lifecycle rules, not external copies. Old backups, exports, agent-native memories, conversation logs and storage snapshots can retain information. Secure deletion is not a guarantee of physical erasure from SSDs or backups.
 

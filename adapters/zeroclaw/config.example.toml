@@ -1,6 +1,7 @@
 # Merge into your existing configuration; do not overwrite other settings.
 [[mcp.servers]]
 name = "uam"
+transport = "stdio"
 command = "uam"
 args = ["--db", "/absolute/private/path/memory.db", "--scope", "example-project", "mcp", "--read-only"]
 
@@ -9,3 +10,7 @@ servers = ["uam"]
 
 [agents.assistant]
 mcp_bundles = ["uam_memory"]
+
+# For unattended read-only recall, merge "uam__memory_recall" into the existing
+# risk profile auto_approve list only if you explicitly trust this connection.
+# Keep supervised mode and other approval requirements unchanged.
