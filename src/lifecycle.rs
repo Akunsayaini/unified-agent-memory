@@ -206,6 +206,7 @@ impl Engine {
             return Ok(false);
         }
         tx.execute("DELETE FROM memories WHERE scope=?1 AND id IN (SELECT l.memory_id FROM learned_from l JOIN events e ON e.id=l.event_id WHERE e.session_id=?2)",params![self.scope,id])?;
+        tx.execute("DELETE FROM memories WHERE scope=?1 AND id IN (SELECT memory_id FROM tasks WHERE session_id=?2)",params![self.scope,id])?;
         tx.execute(
             "DELETE FROM sessions WHERE scope=?1 AND id=?2",
             params![self.scope, id],
@@ -248,7 +249,7 @@ impl Engine {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut effective_expiry = new.expires_at;
         for id in &unique {
-            let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE scope=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3))",params![self.scope,id,now()],|r|r.get(0))?;
+            let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE scope=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=memories.id))",params![self.scope,id,now()],|r|r.get(0))?;
             ensure!(active, "source memory missing, expired or outside scope");
             let expiry: Option<i64> =
                 tx.query_row("SELECT expires_at FROM memories WHERE id=?1", [id], |r| {

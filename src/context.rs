@@ -56,7 +56,7 @@ impl Engine {
         let mut used = HashSet::new();
         let mut truncated = false;
         let pinned: Vec<Memory> = {
-            let sql=format!("SELECT {FIELDS} FROM memories m WHERE m.scope=?1 AND m.pinned=1 AND (m.expires_at IS NULL OR m.expires_at>?2) ORDER BY m.id LIMIT 33");
+            let sql=format!("SELECT {FIELDS} FROM memories m WHERE m.scope=?1 AND m.pinned=1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) ORDER BY m.id LIMIT 33");
             let mut st = self.conn.prepare(&sql)?;
             let rows = st.query_map(params![self.scope, now()], read_memory)?;
             rows.collect::<rusqlite::Result<_>>()?
@@ -112,5 +112,51 @@ impl Engine {
             unit: counter.unit().to_owned(),
             truncated,
         })
+    }
+}
+
+
+/// Compact a session without destroying the original evidence. All unresolved tasks
+/// must fit, or the caller receives an error instead of silently losing obligations.
+#[derive(Debug,Serialize)]
+pub struct CompactedSession {
+    pub summary:Option<super::advanced::Summary>,
+    pub open_tasks:Vec<super::advanced::Task>,
+    pub recent:Vec<Event>,
+    pub omitted_events:usize,
+    pub units:usize,
+    pub unit:String,
+}
+impl Engine {
+    pub fn compact_session(&self,session:i64,budget:usize,counter:&impl Counter)->Result<CompactedSession>{
+        ensure!((128..=1024*1024).contains(&budget),"invalid context budget");
+        self.session(session)?;
+        let mut out=CompactedSession{summary:self.summary(session)?,open_tasks:self.tasks(Some(session),true)?,recent:vec![],omitted_events:0,units:0,unit:counter.unit().to_owned()};
+        let count:i64=self.conn.query_row("SELECT count(*) FROM events WHERE session_id=?1",[session],|r|r.get(0))?;
+        let task_count:i64=self.conn.query_row("SELECT count(*) FROM tasks WHERE session_id=?1 AND resolved_at IS NULL",[session],|r|r.get(0))?;
+        ensure!(task_count as usize==out.open_tasks.len(),"too many open tasks; cannot safely compact");
+        out.omitted_events=count as usize;
+        ensure!(counter.count(&serde_json::to_string(&out)?)?<=budget,"budget cannot preserve summary and all open tasks");
+        let through=out.summary.as_ref().map_or(0,|x|x.through_event);
+        for event in self.session_context(session,1000,1024*1024)?.into_iter().rev(){
+            if event.id<=through{break;}
+            out.recent.insert(0,event);
+            out.omitted_events=out.omitted_events.saturating_sub(1);
+            if counter.count(&serde_json::to_string(&out)?)?>budget{
+                out.recent.remove(0);
+                out.omitted_events+=1;
+                break;
+            }
+        }
+        // Count the payload with units zero; metadata is included conservatively below.
+        let mut measure=counter.count(&serde_json::to_string(&out)?)?;
+        for _ in 0..8{
+            out.units=measure;
+            let next=counter.count(&serde_json::to_string(&out)?)?;
+            if next==measure{break;}
+            measure=next;
+        }
+        ensure!(counter.count(&serde_json::to_string(&out)?)?<=budget,"compaction metadata exceeds budget");
+        Ok(out)
     }
 }

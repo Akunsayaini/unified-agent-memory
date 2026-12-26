@@ -76,7 +76,7 @@ impl Engine {
     /// Linked derived summaries and event-linked memories are omitted to avoid orphan provenance.
     pub fn export_records(&self, limit: usize) -> Result<Vec<NewMemory>> {
         ensure!(limit <= 10000, "limit exceeds maximum");
-        let mut st=self.conn.prepare("SELECT kind,content,source,expires_at FROM memories m WHERE scope=?1 AND (expires_at IS NULL OR expires_at>?2) AND NOT EXISTS(SELECT 1 FROM derivations d WHERE d.derived_id=m.id) AND NOT EXISTS(SELECT 1 FROM learned_from l WHERE l.memory_id=m.id) ORDER BY id LIMIT ?3")?;
+        let mut st=self.conn.prepare("SELECT kind,content,source,expires_at FROM memories m WHERE scope=?1 AND (expires_at IS NULL OR expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM derivations d WHERE d.derived_id=m.id) AND NOT EXISTS(SELECT 1 FROM learned_from l WHERE l.memory_id=m.id) ORDER BY id LIMIT ?3")?;
         let rows = st.query_map(params![self.scope, now(), limit as i64], |r| {
             Ok(NewMemory {
                 kind: r.get(0)?,

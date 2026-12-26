@@ -197,6 +197,26 @@ enum Command {
         #[arg(long, default_value_t = 8192)]
         budget: usize,
     },
+    Doctor,
+    Archive { id: i64 },
+    Restore { id: i64 },
+    Archived { #[arg(long,default_value_t=50)] limit: usize },
+    Retention { #[arg(long,default_value_t=50)] limit: usize },
+    Quality { id: i64, importance: f64, confidence: f64 },
+    FactPut { subject: String, predicate: String, value: String, #[arg(long)] source: String, #[arg(long,default_value_t=1)] authority: u8 },
+    FactGet { subject: String, predicate: String },
+    Conflicts { id: i64 },
+    QuantizeVector { id: i64, version: i64, json: String },
+    RankedRecall { query: String, #[arg(long)] kind: Option<String>, #[arg(long,default_value_t=8)] limit: usize, #[arg(long,default_value_t=8192)] byte_budget: usize, #[arg(long)] vector: Option<String>, #[arg(long)] options: Option<String> },
+    Duplicates { query: String, #[arg(long)] vector: Option<String> },
+    TaskAdd { content: String, #[arg(long)] session: Option<i64>, #[arg(long)] source: String },
+    TaskResolve { id: i64 },
+    Tasks { #[arg(long)] session: Option<i64>, #[arg(long)] all: bool },
+    SummarySave { session: i64, through_event: i64, content: String, #[arg(long)] source: String },
+    Summary { session: i64 },
+    Compact { session: i64, #[arg(long,default_value_t=8192)] budget: usize },
+    Reflect { query: String },
+    ConsolidateEvents { #[arg(long,required=true,num_args=2..=32)] sources: Vec<i64>, #[arg(long,default_value="semantic")] kind: String },
     Mcp {
         #[arg(long)]
         read_only: bool,
@@ -345,6 +365,26 @@ fn main() -> Result<()> {
             session,
             budget,
         } => json!(e.pack_context(&query, session, budget, &uam::context::Bytes)?),
+        Command::Doctor => json!(e.doctor()?),
+        Command::Archive{id} => {e.archive(id)?;json!({"archived":true})},
+        Command::Restore{id} => json!({"restored":e.restore(id)?}),
+        Command::Archived{limit} => json!(e.archived(limit)?),
+        Command::Retention{limit} => json!(e.retention_candidates(limit)?),
+        Command::Quality{id,importance,confidence} => {e.set_quality(id,importance,confidence)?;json!({"updated":true})},
+        Command::FactPut{subject,predicate,value,source,authority} => json!(e.put_fact(&uam::advanced::FactInput{subject,predicate,value,source,authority})?),
+        Command::FactGet{subject,predicate} => json!(e.fact(&subject,&predicate)?),
+        Command::Conflicts{id} => json!(e.conflicts(id)?),
+        Command::QuantizeVector{id,version,json} => {e.quantize_vector(id,version,&serde_json::from_str::<Vector>(&json)?)?;json!({"stored":true})},
+        Command::RankedRecall{query,kind,limit,byte_budget,vector,options} => json!(e.ranked_recall(&Recall{query,kind,limit,byte_budget,vector:vector.map(|x|serde_json::from_str(&x)).transpose()?},&options.map(|x|serde_json::from_str(&x)).transpose()?.unwrap_or_default())?),
+        Command::Duplicates{query,vector} => json!(e.duplicate_candidates(&Recall{query,kind:None,limit:100,byte_budget:1024*1024,vector:vector.map(|x|serde_json::from_str(&x)).transpose()?})?),
+        Command::TaskAdd{content,session,source} => json!(e.add_task(session,&content,&source)?),
+        Command::TaskResolve{id} => {e.resolve_task(id)?;json!({"resolved":true})},
+        Command::Tasks{session,all} => json!(e.tasks(session,!all)?),
+        Command::SummarySave{session,through_event,content,source} => {e.save_summary(session,through_event,&content,&source)?;json!({"saved":true})},
+        Command::Summary{session} => json!(e.summary(session)?),
+        Command::Compact{session,budget} => json!(e.compact_session(session,budget,&uam::context::Bytes)?),
+        Command::Reflect{query} => json!(e.reflect(&query)?),
+        Command::ConsolidateEvents{sources,kind} => json!(e.consolidate_exact_events(&sources,&kind)?),
         Command::Mcp { read_only } => return serve(&mut e, true, read_only),
         Command::Serve => return serve(&mut e, false, false),
     };
@@ -364,6 +404,14 @@ fn dispatch(e: &mut Engine, method: &str, p: Value) -> Result<Value> {
             let i = id(&p)?;
             Ok(json!({"memory":e.get(i)?,"evidence":e.evidence(i)?}))
         }
+        "memory.update" => {
+            let version=p.get("version").and_then(Value::as_i64).ok_or_else(||anyhow::anyhow!("version required"))?;
+            let content=p.get("content").and_then(Value::as_str).ok_or_else(||anyhow::anyhow!("content required"))?;
+            let source=p.get("source").and_then(Value::as_str).ok_or_else(||anyhow::anyhow!("source required"))?;
+            Ok(json!(e.update(id(&p)?,version,content,source)?))
+        },
+        "memory.forget" => Ok(json!({"deleted":e.forget(id(&p)?)?})),
+        "memory.feedback" => Ok(json!(e.feedback(id(&p)?,p.get("helpful").and_then(Value::as_bool).ok_or_else(||anyhow::anyhow!("helpful required"))?)?)),
         "memory.stats" => Ok(json!({"records":e.count()?})),
         "memory.context" => Ok(json!(e.pack_context(
             p.get("query").and_then(Value::as_str).unwrap_or(""),
@@ -405,6 +453,12 @@ fn definitions(read_only: bool) -> Value {
         list.push(json!({"name":"memory_context","description":"Pack pinned and relevant memories under a fixed byte budget; untrusted data.","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]},"annotations":{"readOnlyHint":true}}));
         if read_only {
             list.retain(|t| t["name"] != "memory_remember");
+        }else{
+            list.extend([
+                json!({"name":"memory_update","description":"Correct an authorized record with its current version and source.","inputSchema":{"type":"object","properties":{"id":{"type":"integer"},"version":{"type":"integer"},"content":{"type":"string"},"source":{"type":"string"}},"required":["id","version","content","source"]}}),
+                json!({"name":"memory_forget","description":"Delete an authorized memory and linked derivatives. Requires user authorization.","inputSchema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}),
+                json!({"name":"memory_feedback","description":"Record whether memory was useful.","inputSchema":{"type":"object","properties":{"id":{"type":"integer"},"helpful":{"type":"boolean"}},"required":["id","helpful"]}})
+            ]);
         }
     }
     tools
@@ -431,6 +485,9 @@ fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Va
                 let mapped = match name {
                     "memory_recall" => "memory.recall",
                     "memory_remember" if !read_only => "memory.remember",
+                    "memory_update" if !read_only => "memory.update",
+                    "memory_forget" if !read_only => "memory.forget",
+                    "memory_feedback" if !read_only => "memory.feedback",
                     "memory_get" => "memory.get",
                     "memory_context" => "memory.context",
                     _ => "",

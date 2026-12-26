@@ -9,6 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub mod advanced;
 pub mod context;
 pub mod embedding;
 pub mod lifecycle;
@@ -124,7 +125,7 @@ fn read_memory(r: &rusqlite::Row<'_>) -> rusqlite::Result<Memory> {
 }
 const FIELDS: &str =
     "m.id,m.scope,m.kind,m.content,m.source,m.created_at,m.version,m.pinned,m.expires_at";
-const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1";
+const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1 AND NOT EXISTS (SELECT 1 FROM archived a WHERE a.memory_id=m.id)";
 
 pub struct Engine {
     conn: Connection,
@@ -139,7 +140,7 @@ impl Engine {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 0 {
             conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version > 3 {
+        } else if version > 4 {
             bail!("unsupported schema version {version}");
         }
         if version < 2 {
@@ -147,6 +148,9 @@ impl Engine {
         }
         if version < 3 {
             conn.execute_batch(include_str!("schema_v3.sql"))?;
+        }
+        if version < 4 {
+            conn.execute_batch(include_str!("schema_v4.sql"))?;
         }
         Ok(Self {
             conn,
@@ -197,7 +201,7 @@ impl Engine {
         validate_text(content, MAX_TEXT)?;
         validate_text(source, 1024)?;
         let tx = self.conn.transaction()?;
-        let changed = tx.execute("UPDATE memories SET content=?1,source=?2,content_hash=?3,version=version+1 WHERE scope=?4 AND id=?5 AND version=?6", params![content.trim(),source,hash(content),self.scope,id,expected_version])?;
+        let changed = tx.execute("UPDATE memories SET content=?1,source=?2,content_hash=?3,version=version+1 WHERE scope=?4 AND id=?5 AND version=?6 AND NOT EXISTS(SELECT 1 FROM fact_keys WHERE memory_id=memories.id)", params![content.trim(),source,hash(content),self.scope,id,expected_version])?;
         ensure!(changed == 1, "memory not found or version conflict");
         tx.execute("DELETE FROM vectors WHERE memory_id=?1", [id])?;
         tx.execute("DELETE FROM evidence WHERE memory_id=?1", [id])?;
@@ -281,6 +285,7 @@ impl Engine {
         if request.limit == 0 || request.byte_budget == 0 {
             return Ok(vec![]);
         }
+        let _snapshot = self.conn.unchecked_transaction()?;
         let stamp = now();
         let mut scores: HashMap<i64, f64> = HashMap::new();
         let terms = request
@@ -324,15 +329,7 @@ impl Engine {
                     candidates.len() < MAX_SCAN,
                     "vector scan limit exceeded; narrow the scope or kind"
                 );
-                if bytes.len() != v.values.len() * 4 {
-                    bail!("corrupt vector");
-                }
-                let a: Vec<f32> = bytes
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|b| f32::from_le_bytes(*b))
-                    .collect();
+                let a = advanced::decode_vector(&bytes, v.values.len())?;
                 candidates.push((id, cosine(&a, &v.values)?));
             }
             candidates.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
