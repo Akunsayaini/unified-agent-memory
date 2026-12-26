@@ -1,0 +1,21 @@
+name: Pinned Pi native lifecycle
+on:
+  push:
+    branches: [development/pi-native]
+    paths: ['tests/pi_native.py', '.github/workflows/pi-native.yml', 'adapters/pi/**', 'sdk/typescript/**']
+  pull_request:
+    paths: ['tests/pi_native.py', '.github/workflows/pi-native.yml', 'adapters/pi/**', 'sdk/typescript/**', 'src/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo build --locked --release
+      - run: python tests/pi_native.py target/release/uam
