@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashMap, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 pub mod lifecycle;
+pub mod embedding;
 
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_VECTOR: usize = 4096;

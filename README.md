@@ -2,7 +2,7 @@
 
 A small, local-first memory engine that lets AI agents remember useful information across sessions and retrieve only what is relevant.
 
-**Status: experimental v0.2 foundation.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
+**Status: experimental v0.3.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
 
 [![CI](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml)
 
@@ -32,7 +32,7 @@ Agent / CLI / MCP / Rust library
 | Reciprocal rank fusion, bounded search, byte budget | Implemented |
 | Explicit corrections, deletion, expiry, pinning, backup | Implemented |
 | Rust library, CLI, limited JSON-RPC and MCP stdio | Implemented |
-| Automatic embeddings / model inference | Planned; supply vectors yourself |
+| Optional embedding provider, batch indexing, adaptive hybrid retrieval | Implemented; model is supplied separately |
 | Explicit event learning, version history, source-linked consolidation | Implemented |
 | Session event packing, relations, feedback, durable prune jobs | Implemented |
 | Model-based extraction, automatic consolidation, token-aware compaction | Planned |
@@ -123,6 +123,12 @@ These are record labels, not separate databases or automatic reasoning systems. 
 Keyword search uses SQLite FTS5/BM25. Optional supplied vectors use exact cosine similarity within the selected scope, fused with keyword results using reciprocal rank fusion. No embedding model or API key is required. Vector scans are capped at 10,000 candidates and return an error above that limit. Results are limited by record count and serialized record byte size; the limit is **not** an exact LLM token budget or a bound on the complete JSON response.
 
 See [architecture](docs/ARCHITECTURE.md) for data flow, assumptions and trade-offs.
+
+## Optional semantic search
+
+Keyword search needs no model. To add semantic retrieval, use the provider interface and an existing local embedding model. The example provider uses Python and sentence-transformers; no downloads happen during UAM operations.
+
+See [embedding setup](docs/EMBEDDINGS.md) for installation, commands, model identity and fallback behavior. The provider adapter and adaptive logic are tested with synthetic vectors; quality of a real embedding model is not yet benchmarked.
 
 ## Evaluate it yourself
 

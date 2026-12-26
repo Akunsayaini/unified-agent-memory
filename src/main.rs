@@ -2,7 +2,17 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use std::{io::{self, BufRead, Write}, path::PathBuf};
-use uam::{Engine, NewMemory, Recall, Vector, lifecycle::Observation};
+use uam::{Engine, NewMemory, Recall, Vector, lifecycle::Observation, embedding::CommandProvider};
+#[derive(clap::Args)]
+struct ProviderArgs {
+    #[arg(long)] provider: PathBuf,
+    #[arg(long,allow_hyphen_values=true)] provider_arg: Vec<String>,
+    #[arg(long)] model: String,
+    #[arg(long,default_value_t=120)] timeout_seconds: u64,
+}
+impl ProviderArgs {
+    fn build(self)->CommandProvider{CommandProvider{program:self.provider,args:self.provider_arg,model:self.model,timeout:std::time::Duration::from_secs(self.timeout_seconds)}}
+}
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -41,6 +51,8 @@ enum Command {
     FeedbackStats { id: i64 },
     SchedulePrune,
     RunJob,
+    Index { #[command(flatten)] provider: ProviderArgs, #[arg(long,default_value_t=16)] batch: usize },
+    SemanticRecall { query: String, #[command(flatten)] provider: ProviderArgs, #[arg(long,default_value_t=8)] limit: usize, #[arg(long,default_value_t=8192)] byte_budget: usize, #[arg(long)] kind: Option<String>, #[arg(long)] always: bool },
     Mcp,
     Serve,
 }
@@ -73,6 +85,8 @@ fn main() -> Result<()> {
         Command::FeedbackStats{id} => json!(e.feedback_summary(id)?),
         Command::SchedulePrune => json!({"job_id":e.schedule_prune()?}),
         Command::RunJob => json!(e.run_next_job()?),
+        Command::Index{provider,batch} => json!(e.index_batch(&mut provider.build(),batch)?),
+        Command::SemanticRecall{query,provider,limit,byte_budget,kind,always} => json!(e.adaptive_recall(&Recall{query,kind,limit,byte_budget,vector:None},&mut provider.build(),always)?),
         Command::Mcp => return serve(&mut e,true),
         Command::Serve => return serve(&mut e,false),
     };

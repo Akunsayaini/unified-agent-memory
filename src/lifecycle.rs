@@ -144,13 +144,16 @@ impl Engine {
         let mut unique=ids.to_vec();unique.sort_unstable();unique.dedup();
         ensure!((2..=32).contains(&unique.len()),"consolidation requires 2..32 distinct sources");
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut effective_expiry=new.expires_at;
         for id in &unique{
             let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE scope=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3))",params![self.scope,id,now()],|r|r.get(0))?;
             ensure!(active,"source memory missing, expired or outside scope");
+            let expiry:Option<i64>=tx.query_row("SELECT expires_at FROM memories WHERE id=?1",[id],|r|r.get(0))?;
+            if let Some(t)=expiry{effective_expiry=Some(effective_expiry.map_or(t,|x|x.min(t)));}
         }
         let content=new.content.trim();
         // Do not attach a derivation to an existing memory: this also prevents dependency cycles.
-        tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![self.scope,new.kind,content,new.source,hash(content),now(),new.expires_at])?;
+        tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![self.scope,new.kind,content,new.source,hash(content),now(),effective_expiry])?;
         let id=tx.last_insert_rowid();
         tx.execute("INSERT INTO evidence(memory_id,source) VALUES(?1,?2)",params![id,new.source])?;
         for source_id in unique{

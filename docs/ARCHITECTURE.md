@@ -24,7 +24,7 @@ The executable and library operate on a local SQLite database. The trusted host 
 4. Combine up to 50 results per channel using unweighted reciprocal rank fusion with k=60. A blank query without a vector lists recent records, pinned first.
 5. Sort by fused score and id; pack up to the requested number of records under a serialized-record byte budget.
 
-RRF scores are ranking signals, not probabilities. FTS corpus statistics may include other scopes; use distinct files when even indirect cross-scope influence is unacceptable. Search is not a transactionally frozen snapshot across concurrent edits. There is no relevance threshold, ANN index, confidence-based ranking, or learned ranking yet.
+RRF scores are ranking signals, not probabilities. FTS corpus statistics may include other scopes; use distinct files when even indirect cross-scope influence is unacceptable. Search is not a transactionally frozen snapshot across concurrent edits. There is no relevance threshold, ANN index, confidence-based ranking, or learned ranking yet. Optional provider-assisted retrieval starts with lexical results and invokes a configured provider only when requested or when results are sparse. A bounded LRU wrapper is available for long-lived Rust callers; CLI processes do not retain it.
 
 ## Core API
 
