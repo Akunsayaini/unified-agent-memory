@@ -22,10 +22,13 @@ jobs:
           import json
           from huggingface_hub import HfApi, hf_hub_download
           repo="BAAI/bge-small-en-v1.5"
-          revision=HfApi().model_info(repo).sha
+          revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
           model=hf_hub_download(repo,"onnx/model.onnx",revision=revision)
           tok=hf_hub_download(repo,"tokenizer.json",revision=revision)
-          with open("model-paths.json","w") as f:json.dump({"model":model,"tokenizer":tok,"revision":revision},f)
+          dataset_repo="xiaowu0162/longmemeval-cleaned"
+          dataset_revision=HfApi().dataset_info(dataset_repo).sha
+          dataset=hf_hub_download(dataset_repo,"longmemeval_s_cleaned.json",repo_type="dataset",revision=dataset_revision)
+          with open("model-paths.json","w") as f:json.dump({"model":model,"tokenizer":tok,"revision":revision,"dataset":dataset,"dataset_revision":dataset_revision},f)
           PY
       - name: Evaluate actual embeddings with offline runtime
         env:
@@ -37,9 +40,14 @@ jobs:
           with open("semantic-report.json","w") as f:
               subprocess.run([sys.executable,"scripts/evaluate_semantic.py","target/release/uam","--model",p["model"],"--tokenizer",p["tokenizer"],"--revision",p["revision"]],stdout=f,check=True)
           print(open("semantic-report.json").read())
+          with open("longmemeval-report.json","w") as f:
+              subprocess.run([sys.executable,"scripts/evaluate_semantic.py","target/release/uam","--model",p["model"],"--tokenizer",p["tokenizer"],"--revision",p["revision"],"--dataset",p["dataset"],"--dataset-revision",p["dataset_revision"],"--max-questions","20"],stdout=f,check=True)
+          print(open("longmemeval-report.json").read())
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: real-semantic-evaluation
-          path: semantic-report.json
+          path: |
+            semantic-report.json
+            longmemeval-report.json
           if-no-files-found: error

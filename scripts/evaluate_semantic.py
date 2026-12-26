@@ -22,6 +22,7 @@ def main():
     p.add_argument("--revision",required=True)
     p.add_argument("--dataset",type=pathlib.Path,help="Optional LongMemEval JSON input")
     p.add_argument("--max-questions",type=int,default=20)
+    p.add_argument("--dataset-revision")
     a=p.parse_args()
     enc=Encoder(a.model,a.tokenizer)
     fixture=json.loads((ROOT/"benchmarks/semantic_fixture.json").read_text())
@@ -47,7 +48,9 @@ def main():
         for i,(query,records) in enumerate(cases):
             db=pathlib.Path(d)/f"case-{i}.db"
             args=[str(a.binary.resolve()),"--db",str(db),"--scope","evaluation"]
-            with UamClient(db,"evaluation",binary=str(a.binary.resolve())) as client:
+            config=pathlib.Path(d)/"evaluation.toml"
+            config.write_text("[retrieval]\nbyte_budget = 1048576\n",encoding="utf-8")
+            with UamClient(db,"evaluation",binary=str(a.binary.resolve()),config=config) as client:
                 truth=set()
                 for offset in range(0,len(records),32):
                     batch=records[offset:offset+32]
@@ -73,6 +76,6 @@ def main():
     for mode,values in metrics.items():
         times=sorted(values["latency_ms"])
         report[mode]={"recall_at_5":statistics.mean(values["recall"]),"precision_at_5":statistics.mean(values["precision"]),"mrr":statistics.mean(values["rr"]),"p50_ms":statistics.median(times),"p95_ms":times[max(0,(95*len(times)+99)//100-1)]}
-    print(json.dumps({"dataset":dataset,"questions":len(cases),"model_revision":a.revision,"embedding_calls":calls,"embedding_ms":provider_ms,"elapsed_seconds":time.perf_counter()-start,"metrics":report},indent=2))
+    print(json.dumps({"dataset":dataset,"dataset_revision":a.dataset_revision,"questions":len(cases),"model_revision":a.revision,"embedding_calls":calls,"embedding_ms":provider_ms,"elapsed_seconds":time.perf_counter()-start,"metrics":report},indent=2))
 
 if __name__=="__main__":main()

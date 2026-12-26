@@ -195,6 +195,31 @@ impl Runtime {
             p.clear();
         }
     }
+    /// Route context retrieval through the same configured mode as explicit recall.
+    pub fn pack_context(
+        &mut self,
+        engine: &Engine,
+        query: &str,
+        session: Option<i64>,
+        budget: usize,
+        counter: &impl crate::context::Counter,
+    ) -> Result<crate::context::ContextResult> {
+        let selected = if query.trim().is_empty() {
+            None
+        } else {
+            Some(self.recall(
+                engine,
+                Recall {
+                    query: query.into(),
+                    kind: None,
+                    limit: self.config.retrieval.limit,
+                    byte_budget: self.config.retrieval.byte_budget,
+                    vector: None,
+                },
+            )?)
+        };
+        engine.pack_context_with_hits(query, session, budget, counter, selected)
+    }
     pub fn recall(&mut self, engine: &Engine, mut q: Recall) -> Result<Vec<Hit>> {
         q.limit = q.limit.min(self.config.retrieval.limit);
         q.byte_budget = q.byte_budget.min(self.config.retrieval.byte_budget);

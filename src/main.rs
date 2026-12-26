@@ -548,7 +548,7 @@ fn run() -> Result<()> {
             query,
             session,
             budget,
-        } => json!(e.pack_context(&query, session, budget, &uam::context::Bytes)?),
+        } => json!(runtime.pack_context(&e, &query, session, budget, &uam::context::Bytes)?),
         Command::QueueExtraction {
             session,
             after_event,
@@ -574,7 +574,8 @@ fn run() -> Result<()> {
             budget,
             counter,
             counter_arg,
-        } => json!(e.pack_context(
+        } => json!(runtime.pack_context(
+            &e,
             &query,
             session,
             budget,
@@ -738,7 +739,8 @@ fn dispatch(
                 .ok_or_else(|| anyhow::anyhow!("helpful required"))?
         )?)),
         "memory.stats" => Ok(json!({"records":e.count()?})),
-        "memory.context" => Ok(json!(e.pack_context(
+        "memory.context" => Ok(json!(runtime.pack_context(
+            e,
             p.get("query").and_then(Value::as_str).unwrap_or(""),
             None,
             runtime.config.context.byte_budget,

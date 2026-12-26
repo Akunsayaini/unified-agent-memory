@@ -1,7 +1,7 @@
 //! Deterministic context packing with a pluggable host token counter.
-use super::{lifecycle::Event, now, read_memory, Engine, Memory, Recall, FIELDS};
+use super::{lifecycle::Event, now, read_memory, Engine, Hit, Memory, Recall, ACTIVE, FIELDS};
 use anyhow::{ensure, Result};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use std::collections::HashSet;
 
@@ -43,6 +43,17 @@ impl Engine {
         budget: usize,
         counter: &impl Counter,
     ) -> Result<ContextResult> {
+        self.pack_context_with_hits(query, session, budget, counter, None)
+    }
+
+    pub(crate) fn pack_context_with_hits(
+        &self,
+        query: &str,
+        session: Option<i64>,
+        budget: usize,
+        counter: &impl Counter,
+        selected: Option<Vec<Hit>>,
+    ) -> Result<ContextResult> {
         ensure!(
             (128..=1024 * 1024).contains(&budget),
             "context budget must be 128..1048576"
@@ -77,18 +88,34 @@ impl Engine {
         }
         // Blank input should not inject arbitrary recent memories.
         if !query.trim().is_empty() {
-            let hits = self.recall_snapshot(&Recall {
-                query: query.into(),
-                kind: None,
-                limit: 8,
-                byte_budget: 1024 * 1024,
-                vector: None,
-            })?;
+            let hits = match selected {
+                Some(hits) => hits,
+                None => self.recall_snapshot(&Recall {
+                    query: query.into(),
+                    kind: None,
+                    limit: 8,
+                    byte_budget: 1024 * 1024,
+                    vector: None,
+                })?,
+            };
+            let mut statement = self.conn.prepare(&format!(
+                "SELECT {FIELDS} FROM memories m WHERE {ACTIVE} AND m.id=?3 AND m.version=?4"
+            ))?;
             for hit in hits {
                 if !used.insert(hit.memory.id) {
                     continue;
                 }
-                payload.relevant.push(hit.memory);
+                // Revalidate candidates inside the same snapshot as the context payload.
+                let memory = statement
+                    .query_row(
+                        params![self.scope, now(), hit.memory.id, hit.memory.version],
+                        read_memory,
+                    )
+                    .optional()?;
+                let Some(memory) = memory else {
+                    continue;
+                };
+                payload.relevant.push(memory);
                 if measure(&payload)? > budget {
                     payload.relevant.pop();
                     truncated = true;
