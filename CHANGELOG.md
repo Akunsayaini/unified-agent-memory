@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (experimental)
+
+- Structured facts and conflict review, weighted retrieval, Int8 vectors, archival and task-safe compaction.
+- Opt-in extraction jobs, deterministic scheduled consolidation, strict TOML configuration and optional tokenizer adapter.
+- Actual read-only MCP mode, bounded input, serialized migration, Python/TypeScript SDKs and opt-in lifecycle hooks.
+- Expanded regression tests, comparative synthetic evaluation and pinned client discovery workflow.
+
 ## 0.4.0 (experimental)
 
 - Evidence-linked pending candidates and explicit approval/rejection.

@@ -37,3 +37,7 @@ Return one nonzero finite vector per input, consistently dimensioned. The host v
 semantic-recall first runs keyword search. If enough results are found it skips embedding inference unless --always is supplied. If the provider is unavailable, no vectors exist, or hybrid retrieval fails, it returns the lexical results and a fallback reason. This is a simple heuristic, not a calibrated confidence estimator. The Rust EmbeddingProvider trait and CachedProvider wrapper support custom in-process providers and role-aware bounded caching.
 
 The Python example is not a packaged model or independently evaluated embedding service. Automated tests use synthetic providers. Evaluate real semantic recall and model overhead before adopting a model.
+
+## Offline ONNX provider
+
+`providers/local_onnx.py` supports BGE CLS pooling and E5 masked mean pooling using a local ONNX model and tokenizer.json; it requires numpy, onnxruntime and tokenizers. It never downloads model files. Specify the executable and arguments in the TOML configuration, including `--model /path/to/model.onnx --tokenizer /path/to/tokenizer.json --family bge`. Include the model revision and preprocessing in the model ID. The optional real semantic evaluation workflow downloads the MIT-licensed BAAI/bge-small-en-v1.5 model, records its resolved commit, and runs offline. Core operation remains model-free.

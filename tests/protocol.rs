@@ -35,7 +35,7 @@ fn mcp_round_trip() {
         .collect();
     assert_eq!(responses.len(), 4);
     assert_eq!(responses[0]["result"]["protocolVersion"], "2025-03-26");
-    assert_eq!(responses[1]["result"]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(responses[1]["result"]["tools"].as_array().unwrap().len(), 7);
     assert!(responses[3]["result"]["content"][0]["text"]
         .as_str()
         .unwrap()

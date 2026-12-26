@@ -14,3 +14,7 @@ Set these environment variables in the agent process:
 Load pi/uam.ts as a trusted extension using the agent's extension mechanism. It performs a bounded context query only in the configured working directory, injects a nonpersistent custom message before the latest user message, and degrades to normal operation on failure. It does not collect chats or modify the original transcript. A model provider may receive the injected text as part of the prompt, so only enable this for data approved for that provider.
 
 The hook is tested against a mock host, not a pinned real client. MCP protocol tests are separate from native client compatibility. See docs/INTEGRATION.md.
+
+## Optional lifecycle capture
+
+Load the extension from the repository checkout (it imports the TypeScript SDK). Set UAM_CAPTURE=1 to create a scoped session. UAM_CAPTURE_USER_TEXT=1 separately enables saving user text as unverified notes. UAM_CAPTURE_TOOLS is a comma-separated allowlist of tool names for outcome metadata only; arguments and outputs are not copied. UAM_QUEUE_LEARNING=1 and UAM_QUEUE_CONSOLIDATION=1 queue explicit workers on session close. All settings are opt-in. The extension does not automatically promote text to active memory. Test the real host version before enabling capture.

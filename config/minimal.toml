@@ -1,0 +1,4 @@
+[engine]
+mode = "minimal"
+[embeddings]
+enabled = false

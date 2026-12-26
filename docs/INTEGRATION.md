@@ -16,7 +16,7 @@ Replace the path and scope. Use uam.exe or its absolute path on Windows. Do not 
 
 ## Pi
 
-On Pi releases supporting built-in MCP, consult [Pi MCP configuration](https://upd.dev/badlogic/pi-mono/src/branch/stable/packages/coding-agent/docs/mcp.md). Use a local server named uam with the command and args above. Older versions require an MCP extension or CLI use. For optional ephemeral automatic retrieval, see the Pi-compatible hook in [adapters/pi/uam.ts](../adapters/pi/uam.ts). It has mock-host tests, not real-client verification.
+On Pi releases supporting built-in MCP, consult [Pi MCP configuration](https://github.com/earendil-works/pi/blob/v1.12.0/packages/coding-agent/docs/mcp.md). Use a local server named uam with the command and args above. Older versions require an MCP extension or CLI use. For optional ephemeral automatic retrieval, see the Pi-compatible hook in [adapters/pi/uam.ts](../adapters/pi/uam.ts). It has mock-host tests, not real-client verification.
 
 ## OpenCode
 
@@ -34,7 +34,7 @@ Consult [OpenCode MCP docs](https://opencode.ai/docs/mcp-servers). Merge this ex
 }
 ```
 
-If the installed version uses mcp.servers, nest the server under that key as documented by that release.
+For OpenCode V2 use the [V2 example](../adapters/opencode/opencode.v2.example.json), with mcp.servers and protocol: legacy. V2 does not accept the V1 enabled field.
 
 ## Hermes Agent
 
@@ -69,4 +69,9 @@ Add the following instructions to a trusted project configuration if appropriate
 
 ## Verify
 
-After deliberately enabling writes, ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. The CI includes protocol tests; real client compatibility and permissions must be checked separately. Remove --read-only only to allow authorized writes.
+After deliberately enabling writes, ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. See [compatibility matrix](COMPATIBILITY.md) for pinned releases, protocol tests and real-client discovery status. Remove --read-only only to allow authorized writes.
+
+
+## SDK and capture
+
+See [advanced workflows](ADVANCED.md) and [adapter setup](../adapters/README.md). Capture is disabled unless explicitly enabled; use a private database and trusted fixed scope. The read-only MCP server now requires a previously initialized schema.

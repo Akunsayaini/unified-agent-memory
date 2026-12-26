@@ -51,7 +51,7 @@ impl Engine {
         let (p,session)=tx.query_row("SELECT p.id,p.event_id,p.kind,p.content,p.created_at,e.session_id FROM proposals p JOIN events e ON e.id=p.event_id JOIN sessions s ON s.id=e.session_id WHERE s.scope=?1 AND p.id=?2",params![self.scope,proposal],|r|Ok((read(r)?,r.get::<_,i64>(5)?))).optional()?.context("proposal not found")?;
         let source = format!("session:{session}:event:{}", p.event_id);
         let h = hash(&p.content);
-        tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,p.kind,p.content,source,h,now()])?;
+        tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,p.kind,p.content,source,h,now(),if p.kind=="working" {Some(now()+86400)}else{None}])?;
         let id: i64 = tx.query_row(
             "SELECT id FROM memories WHERE scope=?1 AND kind=?2 AND content_hash=?3",
             params![self.scope, p.kind, h],
@@ -76,7 +76,7 @@ impl Engine {
     /// Linked derived summaries and event-linked memories are omitted to avoid orphan provenance.
     pub fn export_records(&self, limit: usize) -> Result<Vec<NewMemory>> {
         ensure!(limit <= 10000, "limit exceeds maximum");
-        let mut st=self.conn.prepare("SELECT kind,content,source,expires_at FROM memories m WHERE scope=?1 AND (expires_at IS NULL OR expires_at>?2) AND NOT EXISTS(SELECT 1 FROM derivations d WHERE d.derived_id=m.id) AND NOT EXISTS(SELECT 1 FROM learned_from l WHERE l.memory_id=m.id) ORDER BY id LIMIT ?3")?;
+        let mut st=self.conn.prepare("SELECT kind,content,source,expires_at FROM memories m WHERE scope=?1 AND (expires_at IS NULL OR expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM derivations d WHERE d.derived_id=m.id) AND NOT EXISTS(SELECT 1 FROM learned_from l WHERE l.memory_id=m.id) ORDER BY id LIMIT ?3")?;
         let rows = st.query_map(params![self.scope, now(), limit as i64], |r| {
             Ok(NewMemory {
                 kind: r.get(0)?,

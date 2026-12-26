@@ -25,3 +25,15 @@ with tempfile.TemporaryDirectory() as directory:
     answer = call("semantic-recall", "fruit", *provider, "--always")
     assert answer["strategy"] == "hybrid"
     assert answer["hits"][0]["memory"]["content"] == "apple"
+
+    # Context injection must use the configured semantic provider, not keyword-only recall.
+    config = Path(directory) / "config.toml"
+    config.write_text(
+        "[engine]\nmode = 'balanced'\n[embeddings]\nenabled = true\n"
+        + "program = " + json.dumps(str(Path(sys.executable).resolve())) + "\n"
+        + "args = " + json.dumps([str(script), "fixture"]) + "\n"
+        + "model = 'test-model'\n",
+        encoding="utf-8",
+    )
+    packed = call("--config", str(config), "context", "fruit")
+    assert packed["payload"]["relevant"][0]["content"] == "apple"

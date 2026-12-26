@@ -231,7 +231,7 @@ impl Engine {
         let model = p.model_id().to_owned();
         validate_text(&model, 256)?;
         let rows: Vec<(i64, i64, String)> = {
-            let mut st=self.conn.prepare("SELECT m.id,m.version,m.content FROM memories m WHERE m.scope=?1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM vectors v WHERE v.memory_id=m.id AND v.model=?3) ORDER BY m.id LIMIT ?4")?;
+            let mut st=self.conn.prepare("SELECT m.id,m.version,m.content FROM memories m WHERE m.scope=?1 AND (m.expires_at IS NULL OR m.expires_at>?2) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM vectors v WHERE v.memory_id=m.id AND v.model=?3) ORDER BY m.id LIMIT ?4")?;
             let rows = st.query_map(params![self.scope, now(), model, limit as i64], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })?;
@@ -247,7 +247,9 @@ impl Engine {
         let inputs: Vec<_> = rows.iter().map(|x| x.2.clone()).collect();
         let vectors = p.embed(Role::Passage, &inputs)?;
         validate_batch(&model, rows.len(), &vectors)?;
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut indexed = 0;
         for ((id, version, _), v) in rows.iter().zip(vectors) {
             let bytes: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
@@ -294,7 +296,7 @@ impl Engine {
         }
         let model = p.model_id().to_owned();
         validate_text(&model, 256)?;
-        let has:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM vectors v JOIN memories m ON m.id=v.memory_id WHERE m.scope=?1 AND v.model=?2 AND (m.expires_at IS NULL OR m.expires_at>?3) AND (?4 IS NULL OR m.kind=?4))",params![self.scope,model,now(),request.kind],|r|r.get(0))?;
+        let has:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM vectors v JOIN memories m ON m.id=v.memory_id WHERE m.scope=?1 AND v.model=?2 AND (m.expires_at IS NULL OR m.expires_at>?3) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND (?4 IS NULL OR m.kind=?4))",params![self.scope,model,now(),request.kind],|r|r.get(0))?;
         if !has {
             return Ok(AdaptiveResult {
                 hits: initial,

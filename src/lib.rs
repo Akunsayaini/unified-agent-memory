@@ -1,5 +1,5 @@
 //! Local memory storage. Scope selection is a trusted host operation, not user authentication.
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -9,9 +9,12 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub mod advanced;
+pub mod config;
 pub mod context;
 pub mod embedding;
 pub mod lifecycle;
+pub mod maintenance;
 pub mod proposals;
 
 const MAX_TEXT: usize = 64 * 1024;
@@ -97,6 +100,10 @@ fn validate_text(s: &str, max: usize) -> Result<()> {
         !s.trim().is_empty() && s.len() <= max && !s.contains('\0'),
         "invalid text length or NUL"
     );
+    ensure!(
+        !maintenance::looks_like_secret(s),
+        "possible credential or private key; refusing to persist or process"
+    );
     Ok(())
 }
 fn validate_vector(v: &Vector) -> Result<()> {
@@ -124,7 +131,7 @@ fn read_memory(r: &rusqlite::Row<'_>) -> rusqlite::Result<Memory> {
 }
 const FIELDS: &str =
     "m.id,m.scope,m.kind,m.content,m.source,m.created_at,m.version,m.pinned,m.expires_at";
-const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1";
+const ACTIVE: &str = "(m.expires_at IS NULL OR m.expires_at > ?2) AND m.scope = ?1 AND NOT EXISTS (SELECT 1 FROM archived a WHERE a.memory_id=m.id) AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.memory_id=m.id AND t.resolved_at IS NOT NULL)";
 
 pub struct Engine {
     conn: Connection,
@@ -133,27 +140,75 @@ pub struct Engine {
 impl Engine {
     pub fn open(path: impl AsRef<Path>, scope: &str) -> Result<Self> {
         validate_text(scope, 512)?;
-        let conn = Connection::open(path)?;
+        let path = path.as_ref();
+        #[cfg(unix)]
+        if path != Path::new(":memory:") && !path.exists() {
+            use std::os::unix::fs::OpenOptionsExt;
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(path)
+            {
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let mut conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA recursive_triggers=ON; PRAGMA cache_size=-8192;")?;
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 0 {
-            conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version > 3 {
-            bail!("unsupported schema version {version}");
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        ensure!(
+            (0..=5).contains(&version),
+            "unsupported schema version {version}"
+        );
+        let migrations = [
+            include_str!("schema.sql"),
+            include_str!("schema_v2.sql"),
+            include_str!("schema_v3.sql"),
+            include_str!("schema_v4.sql"),
+            include_str!("schema_v5.sql"),
+        ];
+        for sql in migrations.iter().skip(version as usize) {
+            let sql = sql
+                .trim()
+                .strip_prefix("BEGIN IMMEDIATE;")
+                .context("missing migration transaction")?
+                .trim()
+                .strip_suffix("COMMIT;")
+                .context("missing migration commit")?;
+            tx.execute_batch(sql)?;
         }
-        if version < 2 {
-            conn.execute_batch(include_str!("schema_v2.sql"))?;
-        }
-        if version < 3 {
-            conn.execute_batch(include_str!("schema_v3.sql"))?;
-        }
+        tx.commit()?;
         Ok(Self {
             conn,
             scope: scope.to_owned(),
         })
     }
-    pub fn remember(&mut self, new: NewMemory) -> Result<Memory> {
+    /// Read-only service mode: the database must already exist and be migrated.
+    pub fn open_read_only(path: impl AsRef<Path>, scope: &str) -> Result<Self> {
+        validate_text(scope, 512)?;
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.execute_batch(
+            "PRAGMA query_only=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-8192;",
+        )?;
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        ensure!(
+            version == 5,
+            "initialize or migrate the database with a writable command first"
+        );
+        Ok(Self {
+            conn,
+            scope: scope.to_owned(),
+        })
+    }
+    pub fn remember(&mut self, mut new: NewMemory) -> Result<Memory> {
+        if new.kind == "working" && new.expires_at.is_none() {
+            new.expires_at = Some(now() + 86400);
+        }
         validate_kind(&new.kind)?;
         validate_text(&new.content, MAX_TEXT)?;
         validate_text(&new.source, 1024)?;
@@ -163,7 +218,9 @@ impl Engine {
         );
         let content = new.content.trim();
         let h = hash(content);
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(scope,kind,content_hash) DO NOTHING", params![self.scope,new.kind,content,new.source,h,now(),new.expires_at])?;
         let id: i64 = tx.query_row(
             "SELECT id FROM memories WHERE scope=?1 AND kind=?2 AND content_hash=?3",
@@ -196,8 +253,10 @@ impl Engine {
     ) -> Result<Memory> {
         validate_text(content, MAX_TEXT)?;
         validate_text(source, 1024)?;
-        let tx = self.conn.transaction()?;
-        let changed = tx.execute("UPDATE memories SET content=?1,source=?2,content_hash=?3,version=version+1 WHERE scope=?4 AND id=?5 AND version=?6", params![content.trim(),source,hash(content),self.scope,id,expected_version])?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let changed = tx.execute("UPDATE memories SET content=?1,source=?2,content_hash=?3,version=version+1 WHERE scope=?4 AND id=?5 AND version=?6 AND NOT EXISTS(SELECT 1 FROM fact_keys WHERE memory_id=memories.id)", params![content.trim(),source,hash(content),self.scope,id,expected_version])?;
         ensure!(changed == 1, "memory not found or version conflict");
         tx.execute("DELETE FROM vectors WHERE memory_id=?1", [id])?;
         tx.execute("DELETE FROM evidence WHERE memory_id=?1", [id])?;
@@ -247,7 +306,9 @@ impl Engine {
     }
     pub fn set_vector(&mut self, id: i64, version: i64, v: &Vector) -> Result<()> {
         validate_vector(v)?;
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let actual: Option<i64> = tx
             .query_row(
                 "SELECT version FROM memories WHERE scope=?1 AND id=?2",
@@ -266,6 +327,10 @@ impl Engine {
     }
     /// Searches only the selected scope. FTS input is escaped; vector scans are bounded.
     pub fn recall(&self, request: &Recall) -> Result<Vec<Hit>> {
+        let _snapshot = self.conn.unchecked_transaction()?;
+        self.recall_snapshot(request)
+    }
+    pub(crate) fn recall_snapshot(&self, request: &Recall) -> Result<Vec<Hit>> {
         ensure!(
             request.query.len() <= MAX_TEXT
                 && request.limit <= 100
@@ -324,15 +389,7 @@ impl Engine {
                     candidates.len() < MAX_SCAN,
                     "vector scan limit exceeded; narrow the scope or kind"
                 );
-                if bytes.len() != v.values.len() * 4 {
-                    bail!("corrupt vector");
-                }
-                let a: Vec<f32> = bytes
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|b| f32::from_le_bytes(*b))
-                    .collect();
+                let a = advanced::decode_vector(&bytes, v.values.len())?;
                 candidates.push((id, cosine(&a, &v.values)?));
             }
             candidates.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));

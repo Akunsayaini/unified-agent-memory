@@ -1,0 +1,37 @@
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS archived(
+ memory_id INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+ archived_at INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS archive_derivatives AFTER INSERT ON archived BEGIN
+ DELETE FROM memories WHERE id IN (SELECT derived_id FROM derivations WHERE source_id=new.memory_id);
+END;
+CREATE TABLE IF NOT EXISTS fact_keys(
+ scope TEXT NOT NULL, subject TEXT NOT NULL, predicate TEXT NOT NULL,
+ memory_id INTEGER NOT NULL UNIQUE REFERENCES memories(id) ON DELETE CASCADE,
+ authority INTEGER NOT NULL CHECK(authority BETWEEN 0 AND 3),
+ PRIMARY KEY(scope,subject,predicate)
+);
+CREATE TABLE IF NOT EXISTS fact_conflicts(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+ content TEXT NOT NULL, source TEXT NOT NULL, authority INTEGER NOT NULL,
+ created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS memory_quality(
+ memory_id INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+ importance REAL NOT NULL CHECK(importance BETWEEN 0 AND 1),
+ confidence REAL NOT NULL CHECK(confidence BETWEEN 0 AND 1)
+);
+CREATE TABLE IF NOT EXISTS tasks(
+ memory_id INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+ session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
+ resolved_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS session_summaries(
+ session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+ through_event INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+ content TEXT NOT NULL, source TEXT NOT NULL
+);
+PRAGMA user_version=4;
+COMMIT;

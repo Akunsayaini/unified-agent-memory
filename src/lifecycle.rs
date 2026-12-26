@@ -128,7 +128,7 @@ impl Engine {
             let content = o.content.trim();
             let h = hash(content);
             let reference = format!("session:{session}:event:{event_id}");
-            tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,kind,content,reference,h,now()])?;
+            tx.execute("INSERT INTO memories(scope,kind,content,source,content_hash,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(scope,kind,content_hash) DO NOTHING",params![self.scope,kind,content,reference,h,now(),if kind=="working" {Some(now()+86400)}else{None}])?;
             let id: i64 = tx.query_row(
                 "SELECT id FROM memories WHERE scope=?1 AND kind=?2 AND content_hash=?3",
                 params![self.scope, kind, h],
@@ -206,6 +206,7 @@ impl Engine {
             return Ok(false);
         }
         tx.execute("DELETE FROM memories WHERE scope=?1 AND id IN (SELECT l.memory_id FROM learned_from l JOIN events e ON e.id=l.event_id WHERE e.session_id=?2)",params![self.scope,id])?;
+        tx.execute("DELETE FROM memories WHERE scope=?1 AND id IN (SELECT memory_id FROM tasks WHERE session_id=?2)",params![self.scope,id])?;
         tx.execute(
             "DELETE FROM sessions WHERE scope=?1 AND id=?2",
             params![self.scope, id],
@@ -248,7 +249,7 @@ impl Engine {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut effective_expiry = new.expires_at;
         for id in &unique {
-            let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE scope=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3))",params![self.scope,id,now()],|r|r.get(0))?;
+            let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM memories WHERE scope=?1 AND id=?2 AND (expires_at IS NULL OR expires_at>?3) AND NOT EXISTS(SELECT 1 FROM archived a WHERE a.memory_id=memories.id))",params![self.scope,id,now()],|r|r.get(0))?;
             ensure!(active, "source memory missing, expired or outside scope");
             let expiry: Option<i64> =
                 tx.query_row("SELECT expires_at FROM memories WHERE id=?1", [id], |r| {

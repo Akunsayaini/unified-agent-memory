@@ -7,7 +7,7 @@ The executable and library operate on a local SQLite database. The trusted host 
 ## Storage
 
 - SQLite WAL, FULL synchronous mode, foreign keys, bounded SQLite page cache.
-- Schema version 3 via PRAGMA user_version; versions 1 and 2 are migrated transactionally, newer unsupported versions are rejected.
+- Schema version 5; migrations are serialized in an immediate transaction.
 - Memories have stable local integer ids, kind, content, source, hash, creation timestamp, version, optional expiration and pin flag.
 - Exact deduplication uses trimmed content SHA-256 within a scope and kind. Multiple source labels are recorded in evidence.
 - FTS5 external-content table is synchronized by triggers.
@@ -34,4 +34,7 @@ The CLI wraps the library. The line-oriented JSON-RPC server exposes memory.reme
 
 ## Extension path
 
-Keep the storage and retrieval interfaces stable before adding model-dependent features. The lifecycle implementation adds explicit event learning, linked consolidation, revisions, relations, feedback, a durable prune queue, reviewable event-linked proposals, scoped snapshot transfer and bounded context packing. Embedding providers and a pluggable context counter exist. Fully automatic model extraction, consolidation scheduling, tokenizer integrations and tested native lifecycle adapters remain future work. Each added component must have a deterministic failure path and tests.
+Keep the storage and retrieval interfaces stable before adding model-dependent features. The lifecycle implementation adds explicit event learning, linked consolidation, revisions, relations, feedback, a durable prune queue, reviewable event-linked proposals, scoped snapshot transfer and bounded context packing. Embedding providers and a pluggable context counter exist. Optional extraction and consolidation workers, task-safe compaction, configurable ranking and command tokenizer integration are implemented; model-driven semantic synthesis and complete real-client tests remain future work. Each added component must have a deterministic failure path and tests.
+
+
+The advanced module adds fact keys, conflict records, metadata, archive/restore, tasks, summaries and configurable retrieval. Maintenance uses durable, scoped work jobs and reviewed proposals. The config module validates TOML and owns a bounded provider cache. Int8 vector encoding is inferred from blob length; the model id and dimensions must still match.

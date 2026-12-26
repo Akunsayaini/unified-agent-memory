@@ -1,0 +1,15 @@
+name: Pinned Hermes native provider contract
+on:
+  pull_request:
+    paths: ['adapters/hermes/**', 'tests/hermes_native.py', '.github/workflows/hermes-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --locked --release
+      - run: python tests/hermes_native.py target/release/uam tests/vendor/hermes

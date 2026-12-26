@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -36,6 +37,8 @@ jobs:
         run: |
           if [ "${RUNNER_OS}" = "Windows" ]; then binary=target/release/uam.exe; else binary=target/release/uam; fi
           python tests/command_provider.py "$binary"
+          python tests/sdk_smoke.py "$binary"
+          python tests/crash_protocol.py "$binary"
       - name: MCP Python SDK test
         if: runner.os == 'Linux'
         run: |
@@ -47,13 +50,21 @@ jobs:
           node-version: '22'
       - name: Mock extension host
         if: runner.os == 'Linux'
-        run: node --experimental-strip-types --test tests/adapter.test.mjs
+        run: |
+          node --experimental-strip-types --test tests/adapter.test.mjs
+          node tests/sdk_smoke.mjs target/release/uam
       - name: Evaluation smoke test
         shell: bash
         run: |
           cargo run --locked --release --example evaluate -- 1000 | tee benchmark.json
           python -c "import json; assert json.load(open('benchmark.json'))['recall_at_1'] == 1.0"
           python scripts/package.py benchmark.json
+      - name: Comparative synthetic retrieval
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cargo build --locked --release --example evaluate_full
+          python scripts/measure_linux.py target/release/examples/evaluate_full 1000 | tee dist/uam-linux-comparative.json
       - uses: actions/upload-artifact@v4
         with:
           name: uam-${{ runner.os }}-${{ runner.arch }}
@@ -65,6 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +86,10 @@ jobs:
           pattern: uam-*
           merge-multiple: true
           path: dist
+      - name: Generate signed build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: 'dist/uam-*'
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,4 +104,4 @@ jobs:
             exit 0
           fi
           (cd dist && sha256sum uam-* > SHA256SUMS.txt)
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "UAM $tag (experimental)" --notes "Tested cross-platform memory engine, CLI and MCP prototype. Includes binary checksums and synthetic known-item retrieval reports. See README and roadmap for limitations; agent-specific integration and comparative memory accuracy are not yet fully verified."
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "UAM $tag (experimental)" --notes "Tested cross-platform memory engine, CLI and MCP prototype. Includes SHA-256 checksums, GitHub signed build-provenance attestations, and synthetic retrieval reports. See README and roadmap for limitations; agent-specific integration and comparative memory accuracy are not yet fully verified."
