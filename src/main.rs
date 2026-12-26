@@ -386,7 +386,11 @@ fn run() -> Result<()> {
     let db = cli.db.unwrap_or_else(|| config.storage.path.clone());
     let scope = cli.scope.unwrap_or_else(|| config.storage.scope.clone());
     let mut runtime = uam::config::Runtime::new(config)?;
-    let mut e = if matches!(&cli.command,Command::Mcp{read_only:true}) {Engine::open_read_only(&db,&scope)?} else {Engine::open(&db,&scope)?};
+    let mut e = if matches!(&cli.command, Command::Mcp { read_only: true }) {
+        Engine::open_read_only(&db, &scope)?
+    } else {
+        Engine::open(&db, &scope)?
+    };
     let result = match cli.command {
         Command::Init => json!({"initialized":true}),
         Command::Completion { .. } => unreachable!(),
@@ -761,14 +765,36 @@ fn dispatch(
             )?))
         }
         "memory.session_close" => {
-            let session=id(&p)?;
+            let session = id(&p)?;
             e.close_session(session)?;
-            let queued=if p.get("queue_learning").and_then(Value::as_bool).unwrap_or(false)||runtime.config.learning.queue_on_close {Some(e.schedule_extraction(session,0)?)}else{None};
-            let consolidation=if p.get("queue_consolidation").and_then(Value::as_bool).unwrap_or(false)||runtime.config.consolidation.queue_on_close{Some(e.schedule_session_consolidation(session)?)}else{None};
+            let queued = if p
+                .get("queue_learning")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || runtime.config.learning.queue_on_close
+            {
+                Some(e.schedule_extraction(session, 0)?)
+            } else {
+                None
+            };
+            let consolidation = if p
+                .get("queue_consolidation")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || runtime.config.consolidation.queue_on_close
+            {
+                Some(e.schedule_session_consolidation(session)?)
+            } else {
+                None
+            };
             Ok(json!({"closed":true,"job_id":queued,"consolidation_job_id":consolidation}))
-        },
+        }
         "memory.session_forget" => Ok(json!({"deleted":e.forget_session(id(&p)?)?})),
-        "memory.compact" => Ok(json!(e.compact_session(id(&p)?,runtime.config.context.byte_budget,&uam::context::Bytes)?)),
+        "memory.compact" => Ok(json!(e.compact_session(
+            id(&p)?,
+            runtime.config.context.byte_budget,
+            &uam::context::Bytes
+        )?)),
         "memory.session_context" => Ok(json!(e.session_context(id(&p)?, 20, 8192)?)),
         _ => anyhow::bail!("unsupported method"),
     }
@@ -865,8 +891,8 @@ fn serve(
 ) -> Result<()> {
     let stdin = io::stdin();
     let mut out = io::stdout().lock();
-    let mut input=stdin.lock();
-    while let Some((line,oversized))=bounded_line(&mut input)? {
+    let mut input = stdin.lock();
+    while let Some((line, oversized)) = bounded_line(&mut input)? {
         let result = if oversized {
             Some(
                 json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Request too large"}}),
@@ -887,18 +913,32 @@ fn serve(
     Ok(())
 }
 
-fn bounded_line(input:&mut impl BufRead)->io::Result<Option<(Vec<u8>,bool)>>{
-    const MAX:usize=1024*1024;
-    let mut line=Vec::new();let mut oversized=false;let mut read_any=false;
-    loop{
-        let buf=input.fill_buf()?;
-        if buf.is_empty(){return Ok(if read_any{Some((line,oversized))}else{None});}
-        read_any=true;
-        let end=buf.iter().position(|b|*b==b'\n');
-        let len=end.map_or(buf.len(),|n|n+1);
-        if !oversized && line.len().saturating_add(len)<=MAX{line.extend_from_slice(&buf[..len]);}
-        else{oversized=true;line.clear();}
+fn bounded_line(input: &mut impl BufRead) -> io::Result<Option<(Vec<u8>, bool)>> {
+    const MAX: usize = 1024 * 1024;
+    let mut line = Vec::new();
+    let mut oversized = false;
+    let mut read_any = false;
+    loop {
+        let buf = input.fill_buf()?;
+        if buf.is_empty() {
+            return Ok(if read_any {
+                Some((line, oversized))
+            } else {
+                None
+            });
+        }
+        read_any = true;
+        let end = buf.iter().position(|b| *b == b'\n');
+        let len = end.map_or(buf.len(), |n| n + 1);
+        if !oversized && line.len().saturating_add(len) <= MAX {
+            line.extend_from_slice(&buf[..len]);
+        } else {
+            oversized = true;
+            line.clear();
+        }
         input.consume(len);
-        if end.is_some(){return Ok(Some((line,oversized)));}
+        if end.is_some() {
+            return Ok(Some((line, oversized)));
+        }
     }
 }
