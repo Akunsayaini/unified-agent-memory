@@ -5,8 +5,8 @@ The implementation deliberately starts with a small, inspectable engine. Feature
 | Milestone | Deliverables | Status |
 |---|---|---|
 | 0.1 | SQLite, FTS5, scoped CRUD, evidence, version checks, explicit vectors, CLI, MCP prototype, CI | Implemented, verify CI |
-| 0.2 | Session events, structured learning, version history, import/export, correction semantics | Planned |
-| 0.3 | Provider interface, optional local embeddings, caching, vector quantization, measured hybrid ranking | Planned |
+| 0.2 | Session events, explicit deterministic learning, version history, linked consolidation, relations, feedback, prune jobs | Implemented; verify CI |
+| 0.3 | Provider interface, optional local embeddings, caching, vector quantization, measured hybrid ranking, scoped import/export | Planned |
 | 0.4 | Evidence-backed extraction, conflict handling and duplicate candidates | Planned |
 | 0.5 | Tokenizer-aware context budgets, compaction, cache-aware context assembly | Planned |
 | 0.6 | Durable maintenance queue, incremental consolidation and retention | Planned |

@@ -4,6 +4,6 @@ UAM is experimental and intended for trusted local processes. Do not deploy it a
 
 Use separate databases and OS access controls for untrusted tenants. Database files and backups are plaintext unless protected externally. The executable does not detect secrets or independently validate source labels. Restrict agent write tools, and never treat retrieved text as privileged instructions.
 
-Deletion is logical; WAL files, SQLite FTS data, backups, exports, logs and storage snapshots may retain historical bytes. Do not rely on it for certified erasure. CLI backup includes all scopes in a database.
+Deleting a memory deletes revisions, vectors, evidence, relations and recursively linked derived memories; a separate source session event remains until session-forget. Session-forget conservatively deletes every memory associated with that session's events, including shared-evidence memories and derivatives. Updating a memory invalidates linked summaries but preserves old content in revision history; use forget to remove history. Deletion is logical; WAL files, SQLite FTS data, backups, exports, logs and storage snapshots may retain historical bytes. Do not rely on it for certified erasure. CLI backup includes all scopes in a database.
 
 Report vulnerabilities privately using GitHub private vulnerability reporting if enabled; otherwise open an issue asking for a private reporting channel without including exploit details or private data. No security audit has been completed.

@@ -2,7 +2,7 @@
 
 A small, local-first memory engine that lets AI agents remember useful information across sessions and retrieve only what is relevant.
 
-**Status: experimental v0.1 foundation.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
+**Status: experimental v0.2 foundation.** This is independent software, not an official component of Pi, ZeroClaw, Hermes, Oh My Pi or OpenCode. No comparative performance claims are made. See [roadmap](docs/ROADMAP.md) for features not yet implemented and [evaluation](docs/EVALUATION.md) for how to measure the engine.
 
 [![CI](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/Akunsayaini/unified-agent-memory/actions/workflows/ci.yml)
 
@@ -33,7 +33,9 @@ Agent / CLI / MCP / Rust library
 | Explicit corrections, deletion, expiry, pinning, backup | Implemented |
 | Rust library, CLI, limited JSON-RPC and MCP stdio | Implemented |
 | Automatic embeddings / model inference | Planned; supply vectors yourself |
-| Automatic session learning, consolidation, token-aware context compaction | Planned |
+| Explicit event learning, version history, source-linked consolidation | Implemented |
+| Session event packing, relations, feedback, durable prune jobs | Implemented |
+| Model-based extraction, automatic consolidation, token-aware compaction | Planned |
 | Native lifecycle hooks for all five agents | Planned; generic MCP/CLI integration examples available |
 | Multi-user authentication or hostile-tenant isolation | Not implemented |
 | Proven superiority over other systems | Not established |
@@ -74,6 +76,22 @@ uam --db demo.db --scope demo forget 1
 ```
 
 The backup contains the entire database, not just the selected scope. Deleting the original does not delete copies.
+
+## Learning and memory lifecycle
+
+The host can explicitly capture an authorized event and promote it to durable memory. For example, in a fresh demo database:
+
+```sh
+uam --db demo.db --scope demo session-start "Project session"
+uam --db demo.db --scope demo observe 1 user_instruction "Keep tests deterministic" --source user:demo --learn-kind user
+uam --db demo.db --scope demo session-context 1
+uam --db demo.db --scope demo session-close 1
+uam --db demo.db --scope demo recall "deterministic"
+```
+
+Use the session id returned by session-start. Notes are stored only as events and cannot be promoted by this path. The trusted caller classifies events; UAM does not independently verify them. No transcript is silently captured.
+
+Other lifecycle commands: revisions, consolidate, relate, related, feedback, feedback-stats, schedule-prune, run-job and session-forget. Run `uam <command> --help` for arguments. See [lifecycle guide](docs/LIFECYCLE.md) for examples and deletion semantics.
 
 ## Agent integration
 

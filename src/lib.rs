@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
+pub mod lifecycle;
+
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_VECTOR: usize = 4096;
 const MAX_SCAN: usize = 10_000;
@@ -89,11 +91,12 @@ impl Engine {
         validate_text(scope, 512)?;
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA cache_size=-8192;")?;
+        conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA recursive_triggers=ON; PRAGMA cache_size=-8192;")?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 0 {
             conn.execute_batch(include_str!("schema.sql"))?;
-        } else if version != 1 { bail!("unsupported schema version {version}"); }
+        } else if version > 2 { bail!("unsupported schema version {version}"); }
+        if version < 2 { conn.execute_batch(include_str!("schema_v2.sql"))?; }
         Ok(Self { conn, scope: scope.to_owned() })
     }
     pub fn remember(&mut self, new: NewMemory) -> Result<Memory> {

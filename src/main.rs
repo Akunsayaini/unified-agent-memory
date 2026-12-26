@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use std::{io::{self, BufRead, Write}, path::PathBuf};
-use uam::{Engine, NewMemory, Recall, Vector};
+use uam::{Engine, NewMemory, Recall, Vector, lifecycle::Observation};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -28,6 +28,19 @@ enum Command {
     Stats,
     Vector { id: i64, version: i64, json: String },
     Backup { destination: PathBuf },
+    SessionStart { title: String },
+    SessionClose { id: i64 },
+    SessionForget { id: i64 },
+    Observe { session: i64, event_type: String, content: String, #[arg(long)] source: String, #[arg(long)] learn_kind: Option<String> },
+    SessionContext { id: i64, #[arg(long,default_value_t=20)] limit: usize, #[arg(long,default_value_t=8192)] byte_budget: usize },
+    Revisions { id: i64 },
+    Consolidate { content: String, #[arg(long,required=true,num_args=2..=32)] sources: Vec<i64>, #[arg(long,default_value="semantic")] kind: String, #[arg(long)] source: String },
+    Relate { from: i64, to: i64, relation: String },
+    Related { id: i64, #[arg(long,default_value_t=20)] limit: usize },
+    Feedback { id: i64, #[arg(long,action=clap::ArgAction::Set)] helpful: bool },
+    FeedbackStats { id: i64 },
+    SchedulePrune,
+    RunJob,
     Mcp,
     Serve,
 }
@@ -47,6 +60,19 @@ fn main() -> Result<()> {
         Command::Stats => json!({"scope":cli.scope,"records":e.count()?}),
         Command::Vector{id,version,json} => {e.set_vector(id,version,&serde_json::from_str::<Vector>(&json)?)?;json!({"stored":true})},
         Command::Backup{destination} => {e.backup(destination)?;json!({"backed_up":true})},
+        Command::SessionStart{title} => json!(e.start_session(&title)?),
+        Command::SessionClose{id} => {e.close_session(id)?;json!({"closed":true})},
+        Command::SessionForget{id} => json!({"deleted":e.forget_session(id)?}),
+        Command::Observe{session,event_type,content,source,learn_kind} => json!(e.observe(session,Observation{event_type,content,source,learn_kind})?),
+        Command::SessionContext{id,limit,byte_budget} => json!(e.session_context(id,limit,byte_budget)?),
+        Command::Revisions{id} => json!(e.revisions(id)?),
+        Command::Consolidate{content,sources,kind,source} => json!(e.consolidate(&sources,NewMemory{kind,content,source,expires_at:None})?),
+        Command::Relate{from,to,relation} => {e.relate(from,to,&relation)?;json!({"related":true})},
+        Command::Related{id,limit} => json!(e.related(id,limit)?),
+        Command::Feedback{id,helpful} => json!(e.feedback(id,helpful)?),
+        Command::FeedbackStats{id} => json!(e.feedback_summary(id)?),
+        Command::SchedulePrune => json!({"job_id":e.schedule_prune()?}),
+        Command::RunJob => json!(e.run_next_job()?),
         Command::Mcp => return serve(&mut e,true),
         Command::Serve => return serve(&mut e,false),
     };
@@ -60,6 +86,10 @@ fn dispatch(e:&mut Engine,method:&str,p:Value)->Result<Value>{
         "memory.recall"=>Ok(json!(e.recall(&serde_json::from_value(p)?)?)),
         "memory.get"=>{let i=id(&p)?;Ok(json!({"memory":e.get(i)?,"evidence":e.evidence(i)?}))},
         "memory.stats"=>Ok(json!({"records":e.count()?})),
+        "memory.revisions"=>Ok(json!(e.revisions(id(&p)?)?)),
+        "memory.session_start"=>Ok(json!(e.start_session(p.get("title").and_then(Value::as_str).ok_or_else(||anyhow::anyhow!("title required"))?)?)),
+        "memory.observe"=>{let session=p.get("session").and_then(Value::as_i64).ok_or_else(||anyhow::anyhow!("session required"))?;Ok(json!(e.observe(session,serde_json::from_value(p.get("observation").cloned().ok_or_else(||anyhow::anyhow!("observation required"))?)?)?))},
+        "memory.session_context"=>Ok(json!(e.session_context(id(&p)?,20,8192)?)),
         _=>anyhow::bail!("unsupported method")
     }
 }
