@@ -829,14 +829,22 @@ fn response(
     read_only: bool,
 ) -> Option<Value> {
     let request_id = req.get("id").cloned();
+    let invalid_id = request_id
+        .as_ref()
+        .is_some_and(|id| !(id.is_null() || id.is_string() || id.is_number()));
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
-    if req.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || method.is_empty() {
+    if req.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || method.is_empty() || invalid_id {
         return Some(
-            json!({"jsonrpc":"2.0","id":request_id.unwrap_or(Value::Null),"error":{"code":-32600,"message":"Invalid Request"}}),
+            json!({"jsonrpc":"2.0","id":if invalid_id {Value::Null} else {request_id.unwrap_or(Value::Null)},"error":{"code":-32600,"message":"Invalid Request"}}),
         );
     }
     let request_id = request_id?;
     let p = req.get("params").cloned().unwrap_or(json!({}));
+    if !p.is_object() {
+        return Some(
+            json!({"jsonrpc":"2.0","id":request_id,"error":{"code":-32602,"message":"Named object parameters required"}}),
+        );
+    }
     let result = if mcp {
         match method {
             "initialize" => Ok(

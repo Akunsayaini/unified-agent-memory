@@ -39,6 +39,12 @@ jobs:
           python tests/command_provider.py "$binary"
           python tests/sdk_smoke.py "$binary"
           python tests/crash_protocol.py "$binary"
+          python tests/tutorial_smoke.py "$binary"
+          python tests/protocol_robustness.py "$binary"
+          python scripts/check_docs.py
+      - name: Previous release upgrade and restore
+        if: runner.os == 'Linux'
+        run: python tests/upgrade_release.py target/release/uam
       - name: MCP Python SDK test
         if: runner.os == 'Linux'
         run: |

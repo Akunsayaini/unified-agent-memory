@@ -431,12 +431,25 @@ impl Engine {
         Ok(hits)
     }
     pub fn backup(&self, target: impl AsRef<Path>) -> Result<()> {
-        ensure!(
-            !target.as_ref().exists(),
-            "backup destination already exists"
+        let target = target.as_ref();
+        // Atomically reserve a new path, rather than checking then opening it.
+        // The caller must choose a private directory.
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        drop(
+            options
+                .open(target)
+                .context("cannot create new backup destination")?,
         );
-        self.conn
-            .backup(rusqlite::DatabaseName::Main, target, None)?;
+        if let Err(error) = self.conn.backup(rusqlite::DatabaseName::Main, target, None) {
+            let _ = std::fs::remove_file(target);
+            return Err(error.into());
+        }
         Ok(())
     }
 }

@@ -34,16 +34,16 @@ This is the explicit 40-item tracker for the original 10-phase blueprint. A feat
 | 6 | Procedural learning | Verified outcome events and reviewed extraction |
 | 7 | MCP | Official SDK protocol smoke, read-only connection |
 | 7 | OpenCode and Hermes | OpenCode config and runtime API smoke, Hermes MCP and native provider contract |
-| 7 | ZeroClaw and Oh My Pi | Scoped MCP examples and shared experimental extension; actual client verification remains open |
+| 7 | ZeroClaw and Oh My Pi | ZeroClaw real MCP round trip with deterministic model fixture and Oh My Pi ACP catalog passed; full live-model tasks remain open |
 | 7 | Compatibility matrix | COMPATIBILITY.md; version-pinned checks |
 | 8 | Relationships | Bounded one-hop graph expansion |
 | 8 | Reranking | Configurable lexical rerank and metadata; learned cross-encoder remains optional future work |
 | 8 | Reflection and feedback | Evidence retrieval, usefulness recording; model-generated reflection needs review |
 | 8 | Adaptive routing | Minimal, balanced, advanced and adaptive modes; calibrated cost-quality study remains open |
 | 9 | Security and fuzz | Scope, read-only, malformed input, concurrent writes, crash tests; comprehensive fuzz/audit remains open |
-| 9 | Controlled comparative evaluation | Synthetic ablation, real ONNX fixture and LongMemEval input harness; five-agent controlled task comparison remains open |
+| 9 | Controlled comparative evaluation | Synthetic ablation, real ONNX fixture and 20-question LongMemEval evaluation passed; five-agent controlled task comparison remains open |
 | 9 | Signed cross-platform binaries | CI checksum and signed build-provenance gate; published artifact verification required |
-| 9 | Documentation and migration | README and advanced/security/evaluation/integration guides; production upgrade/restore validation required |
+| 9 | Documentation and migration | Beginner tutorial, developer guide, and advanced/security/evaluation/integration guides; production upgrade/restore validation required |
 
 ## Trust boundary and non-goals
 

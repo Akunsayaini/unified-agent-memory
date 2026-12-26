@@ -1,9 +1,13 @@
-# Contributing
+# Contributing to UAM
 
-Read the README, architecture, evaluation protocol and roadmap first. Small, independent changes with regression tests are preferred over broad rewrites.
+Read the [developer guide](docs/DEVELOPMENT.md) and [security guide](docs/SECURITY.md) first.
 
-Use the pinned Rust toolchain. Run cargo fmt --all -- --check, cargo clippy --locked --all-targets -- -D warnings, and cargo test --locked --all-targets. If dependencies change, regenerate and commit Cargo.lock. Use synthetic data only in fixtures and reports.
+1. Check existing [issues](https://github.com/Akunsayaini/unified-agent-memory/issues).
+2. Create a focused branch and a minimal reproducible test.
+3. Run formatting, locked tests and Clippy; update related documentation.
+4. Open a pull request describing the change, tests and limitations.
+5. Keep experimental and stable claims separate. Never mark an acceptance gate complete without passing evidence.
 
-For retrieval changes, include a baseline, candidate settings, relevance labels, dataset, latency and quality metrics. Do not claim improvements from a single smoke benchmark. For integration changes, report the client and version actually tested.
+Use synthetic data only in public fixtures. Do not include private logs, databases, tokens or copyrighted datasets without the necessary rights. Contributions are distributed under the repository's MIT license.
 
-Never commit private databases, model credentials, chats, private file paths or logs. See SECURITY.md for vulnerability reporting.
+For a suspected vulnerability, avoid posting exploit details or secrets in a public issue. See [security](docs/SECURITY.md).
