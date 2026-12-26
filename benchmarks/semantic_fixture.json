@@ -1,0 +1,66 @@
+[
+  {
+    "query": "How should I verify a change before checking it in?",
+    "positive": "Execute the full unit-test suite before committing.",
+    "negative": [
+      "Check in the changes immediately without running tests.",
+      "The staging environment uses port 8080."
+    ]
+  },
+  {
+    "query": "Which transport is used for communicating with the memory process?",
+    "positive": "The local service exchanges newline-delimited JSON-RPC messages over standard input and output.",
+    "negative": [
+      "The local service sends email notifications.",
+      "PostgreSQL is available on a remote host."
+    ]
+  },
+  {
+    "query": "What do I do when an installation fails because a package is absent?",
+    "positive": "Install the missing dependency and repeat compilation.",
+    "negative": [
+      "Uninstall all dependencies before compilation.",
+      "The documentation generator runs after deployment."
+    ]
+  },
+  {
+    "query": "How is confidential information isolated between projects?",
+    "positive": "Each workspace has an independent authorized memory scope; other workspaces cannot retrieve it.",
+    "negative": [
+      "All workspaces share all confidential records.",
+      "A query embedding has 384 dimensions."
+    ]
+  },
+  {
+    "query": "What is the correct way to avoid sending too much history to the model?",
+    "positive": "Compact old messages into a reviewed summary and retain recent turns and unresolved tasks.",
+    "negative": [
+      "Send the complete conversation on every request.",
+      "The database page size is 4096 bytes."
+    ]
+  },
+  {
+    "query": "How do I keep old vector results from returning after an edit?",
+    "positive": "Invalidate derived embeddings whenever the source record revision changes.",
+    "negative": [
+      "Preserve old embeddings even when their content changes.",
+      "Use a larger context window for long messages."
+    ]
+  },
+  {
+    "query": "What happens if the optional embedding executable stops responding?",
+    "positive": "Terminate the timed-out provider process and fall back to lexical retrieval.",
+    "negative": [
+      "Wait indefinitely for the embedding process.",
+      "Require the user to enable a remote model."
+    ]
+  },
+  {
+    "query": "How can I avoid losing accepted data if the application crashes?",
+    "positive": "Commit database transactions durably before reporting success.",
+    "negative": [
+      "Acknowledge changes before writing them to storage.",
+      "Delete the write-ahead log on every request."
+    ]
+  }
+]

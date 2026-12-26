@@ -76,6 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +86,10 @@ jobs:
           pattern: uam-*
           merge-multiple: true
           path: dist
+      - name: Generate signed build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: 'dist/uam-*'
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,4 +104,4 @@ jobs:
             exit 0
           fi
           (cd dist && sha256sum uam-* > SHA256SUMS.txt)
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "UAM $tag (experimental)" --notes "Tested cross-platform memory engine, CLI and MCP prototype. Includes binary checksums and synthetic known-item retrieval reports. See README and roadmap for limitations; agent-specific integration and comparative memory accuracy are not yet fully verified."
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "UAM $tag (experimental)" --notes "Tested cross-platform memory engine, CLI and MCP prototype. Includes SHA-256 checksums, GitHub signed build-provenance attestations, and synthetic retrieval reports. See README and roadmap for limitations; agent-specific integration and comparative memory accuracy are not yet fully verified."
