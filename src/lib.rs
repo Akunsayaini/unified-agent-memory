@@ -10,8 +10,8 @@ use std::{
 };
 
 pub mod advanced;
-pub mod context;
 pub mod config;
+pub mod context;
 pub mod embedding;
 pub mod lifecycle;
 pub mod maintenance;
@@ -100,7 +100,10 @@ fn validate_text(s: &str, max: usize) -> Result<()> {
         !s.trim().is_empty() && s.len() <= max && !s.contains('\0'),
         "invalid text length or NUL"
     );
-    ensure!(!maintenance::looks_like_secret(s), "possible credential or private key; refusing to persist or process");
+    ensure!(
+        !maintenance::looks_like_secret(s),
+        "possible credential or private key; refusing to persist or process"
+    );
     Ok(())
 }
 fn validate_vector(v: &Vector) -> Result<()> {

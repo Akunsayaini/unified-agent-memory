@@ -200,31 +200,56 @@ impl Engine {
     }
 }
 
-
 /// Optional exact tokenizer adapter. The trusted program receives JSON {"text": ...}
 /// and returns {"tokens": integer}. No model or network dependency is mandatory.
 pub struct CommandCounter {
-    pub program:std::path::PathBuf,
-    pub args:Vec<String>,
-    pub timeout:std::time::Duration,
+    pub program: std::path::PathBuf,
+    pub args: Vec<String>,
+    pub timeout: std::time::Duration,
 }
-impl Counter for CommandCounter{
-    fn count(&self,text:&str)->Result<usize>{
-        use std::io::{Read,Seek,SeekFrom,Write};
-        use std::process::{Command,Stdio};
+impl Counter for CommandCounter {
+    fn count(&self, text: &str) -> Result<usize> {
+        use std::io::{Read, Seek, SeekFrom, Write};
+        use std::process::{Command, Stdio};
         use wait_timeout::ChildExt;
-        ensure!(text.len()<=16*1024*1024&&!self.timeout.is_zero()&&self.timeout<=std::time::Duration::from_secs(60),"token counter bounds exceeded");
-        let mut input=tempfile::tempfile()?;
-        serde_json::to_writer(&mut input,&serde_json::json!({"text":text}))?;
-        input.flush()?;input.seek(SeekFrom::Start(0))?;
-        let mut output=tempfile::tempfile()?;
-        let mut child=Command::new(&self.program).args(&self.args).stdin(Stdio::from(input)).stdout(Stdio::from(output.try_clone()?)).stderr(Stdio::null()).spawn()?;
-        let status=match child.wait_timeout(self.timeout)?{Some(s)=>s,None=>{let _=child.kill();let _=child.wait();anyhow::bail!("tokenizer timed out");}};
-        ensure!(status.success()&&output.metadata()?.len()<=4096,"tokenizer failed or returned oversized data");
+        ensure!(
+            text.len() <= 16 * 1024 * 1024
+                && !self.timeout.is_zero()
+                && self.timeout <= std::time::Duration::from_secs(60),
+            "token counter bounds exceeded"
+        );
+        let mut input = tempfile::tempfile()?;
+        serde_json::to_writer(&mut input, &serde_json::json!({"text":text}))?;
+        input.flush()?;
+        input.seek(SeekFrom::Start(0))?;
+        let mut output = tempfile::tempfile()?;
+        let mut child = Command::new(&self.program)
+            .args(&self.args)
+            .stdin(Stdio::from(input))
+            .stdout(Stdio::from(output.try_clone()?))
+            .stderr(Stdio::null())
+            .spawn()?;
+        let status = match child.wait_timeout(self.timeout)? {
+            Some(s) => s,
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                anyhow::bail!("tokenizer timed out");
+            }
+        };
+        ensure!(
+            status.success() && output.metadata()?.len() <= 4096,
+            "tokenizer failed or returned oversized data"
+        );
         output.seek(SeekFrom::Start(0))?;
-        let value:serde_json::Value=serde_json::from_reader(Read::take(output,4097))?;
-        let count=value.get("tokens").and_then(serde_json::Value::as_u64).ok_or_else(||anyhow::anyhow!("invalid token count"))?;
+        let value: serde_json::Value = serde_json::from_reader(Read::take(output, 4097))?;
+        let count = value
+            .get("tokens")
+            .and_then(serde_json::Value::as_u64)
+            .ok_or_else(|| anyhow::anyhow!("invalid token count"))?;
         Ok(usize::try_from(count)?)
     }
-    fn unit(&self)->&str{"model_tokens"}
+    fn unit(&self) -> &str {
+        "model_tokens"
+    }
 }
