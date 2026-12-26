@@ -83,7 +83,7 @@ def zeroclaw_test(root,env,binary,args):
     with tarfile.open(archive) as tf:tf.extractall(root,filter="data")
     client=next(p for p in root.rglob("zeroclaw") if p.is_file());client.chmod(0o755)
     command,log=write_wrapper(root,binary,args)
-    observed={"tool_call":False,"tool_result":False,"requests":0}
+    observed={"tool_call":False,"tool_result":False,"search":False,"requests":0}
     class Fixture(BaseHTTPRequestHandler):
         def send_json(self,value):
             raw=json.dumps(value).encode();self.send_response(200);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
@@ -97,10 +97,14 @@ def zeroclaw_test(root,env,binary,args):
             print(json.dumps({"stream":body.get("stream"),"roles":[m.get("role") for m in messages],"tool_messages":[m for m in messages if m.get("role") in ("tool","function")]}),flush=True)
             observed["tool_result"]|=tool_result
             tools=[t.get("function",{}).get("name","") for t in body.get("tools",[])]
-            target=next((t for t in tools if "memory_recall" in t),None)
-            if target and not observed["tool_call"]:
+            target="uam__memory_recall"
+            print(json.dumps({"uam_tools":[t for t in tools if "uam" in t or t=="tool_search"]}),flush=True)
+            if target in tools and not observed["tool_call"]:
                 observed["tool_call"]=True
                 message={"role":"assistant","content":None,"tool_calls":[{"id":"call_fixture","type":"function","function":{"name":target,"arguments":json.dumps({"query":"apricot"})}}]};reason="tool_calls"
+            elif "tool_search" in tools and not observed["search"] and not observed["tool_call"]:
+                observed["search"]=True
+                message={"role":"assistant","content":None,"tool_calls":[{"id":"search_fixture","type":"function","function":{"name":"tool_search","arguments":json.dumps({"query":"select:"+target})}}]};reason="tool_calls"
             else:
                 message={"role":"assistant","content":"UAM integration fixture complete" if tool_result else "fixture response"};reason="stop"
             if body.get("stream"):
