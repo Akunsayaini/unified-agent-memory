@@ -1,0 +1,19 @@
+name: Oh My Pi and ZeroClaw pinned integration
+on:
+  pull_request:
+    paths: ['scripts/other_client_smoke.py', '.github/workflows/other-clients.yml', 'src/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clients:
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [omp, zeroclaw]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --locked --release
+      - run: python scripts/other_client_smoke.py target/release/uam ${{ matrix.client }}

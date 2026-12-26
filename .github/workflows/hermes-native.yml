@@ -12,9 +12,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo build --locked --release
-      - name: Fetch pinned upstream provider interface
-        run: |
-          mkdir -p upstream/agent
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/NousResearch/hermes-agent/4f19896848cf7d09d934ec99c12e6c7de6ec/agent/memory_provider.py -o upstream/agent/memory_provider.py
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/NousResearch/hermes-agent/4f19896848cf7d09d934ec99c12e6c7de6ec/hermes_scope.py -o upstream/hermes_scope.py
-      - run: python tests/hermes_native.py target/release/uam upstream
+      - run: python tests/hermes_native.py target/release/uam tests/vendor/hermes

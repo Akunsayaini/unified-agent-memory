@@ -1,5 +1,4 @@
 """Pinned real Pi/OpenCode MCP discovery smoke. No model API keys required."""
-import base64
 import hashlib
 import json
 import os
@@ -10,7 +9,6 @@ import tempfile
 import urllib.request
 import tarfile
 import time
-import urllib.parse
 
 def download(url, path):
     with urllib.request.urlopen(url, timeout=120) as response, open(path, "wb") as target:
@@ -99,25 +97,10 @@ def opencode_runtime(client,root,env,binary,args):
                     ready=value["url"];break
             except json.JSONDecodeError:pass
         if not ready:raise RuntimeError("OpenCode server failed to report readiness")
-        query="?"+urllib.parse.urlencode({"location[directory]":str(root)})
-        def api(path,method="GET",data=None):
-            headers={"Authorization":"Basic "+base64.b64encode(("opencode:"+password).encode()).decode(),"Content-Type":"application/json"}
-            req=urllib.request.Request(ready.rstrip("/")+path+query,data=None if data is None else json.dumps(data).encode(),headers=headers,method=method)
-            with urllib.request.urlopen(req,timeout=15) as response:
-                raw=response.read()
-                return json.loads(raw) if raw else None
-        api("/api/experimental/mcp/uam","PUT",{"config":{"type":"local","command":[binary,*args],"protocol":"legacy"}})
-        for _ in range(20):
-            report=api("/api/mcp")
-            print(json.dumps(report))
-            servers=report.get("data",[]) if isinstance(report,dict) else report
-            for server in servers:
-                status=server.get("status")
-                status=status.get("status") if isinstance(status,dict) else status
-                if server.get("name")=="uam" and status=="connected":
-                    return "uam connected (runtime registration)"
-            time.sleep(0.5)
-        raise RuntimeError("OpenCode runtime MCP connection not established")
+        helper=pathlib.Path(__file__).resolve().parents[1]/"adapters/opencode/register.py"
+        result=run([sys.executable,str(helper),"--server",ready,"--directory",str(root),"--binary",binary,"--db",args[1],"--scope",args[3]],root,env)
+        assert json.loads(result.strip())["status"]=="connected"
+        return "uam connected (runtime registration helper)"
     finally:
         proc.stdin.close()
         try:proc.wait(timeout=5)
