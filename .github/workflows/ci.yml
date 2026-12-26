@@ -5,30 +5,86 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: uam-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Rust toolchain
-        run: rustup update stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Toolchain
+        run: rustup show
+      - name: Formatting
+        run: cargo fmt --all -- --check
       - name: Tests
-        run: cargo +stable test --all-targets
+        run: cargo test --locked --all-targets
       - name: Clippy
-        run: cargo +stable clippy --all-targets
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: Release build
-        run: cargo +stable build --release
+        run: cargo build --locked --release
+      - name: Local command provider test
+        shell: bash
+        run: |
+          if [ "${RUNNER_OS}" = "Windows" ]; then binary=target/release/uam.exe; else binary=target/release/uam; fi
+          python tests/command_provider.py "$binary"
+      - name: MCP Python SDK test
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install mcp==1.30.0
+          python tests/mcp_sdk.py target/release/uam
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: '22'
+      - name: Mock extension host
+        if: runner.os == 'Linux'
+        run: node --experimental-strip-types --test tests/adapter.test.mjs
       - name: Evaluation smoke test
-        run: cargo +stable run --release --example evaluate -- 1000
+        shell: bash
+        run: |
+          cargo run --locked --release --example evaluate -- 1000 | tee benchmark.json
+          python -c "import json; assert json.load(open('benchmark.json'))['recall_at_1'] == 1.0"
+          python scripts/package.py benchmark.json
       - uses: actions/upload-artifact@v4
         with:
-          name: uam-${{ matrix.os }}
-          path: |
-            target/release/uam
-            target/release/uam.exe
+          name: uam-${{ runner.os }}-${{ runner.arch }}
+          path: dist/
           if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: uam-*
+          merge-multiple: true
+          path: dist
+      - name: Publish experimental release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+          test -n "$version"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; increment Cargo.toml version to publish again."
+            exit 0
+          fi
+          (cd dist && sha256sum uam-* > SHA256SUMS.txt)
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "UAM $tag (experimental)" --notes "Tested cross-platform memory engine, CLI and MCP prototype. Includes binary checksums and synthetic known-item retrieval reports. See README and roadmap for limitations; agent-specific integration and comparative memory accuracy are not yet fully verified."

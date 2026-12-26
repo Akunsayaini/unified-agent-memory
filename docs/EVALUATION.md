@@ -4,9 +4,9 @@ Never infer memory quality from an agent's RAM consumption or coding success alo
 
 ## Reproduce the included smoke benchmark
 
-Run cargo test, then cargo run --release --example evaluate -- 1000 (or 10000). It generates deterministic synthetic facts, measures insertion time and known-item keyword retrieval latency, and checks recall@1. It prints JSON with the record count, sample count, recall@1 and observed p50/p95 in microseconds.
+Run cargo test --locked, then cargo run --release --locked --example evaluate -- 1000 (or 10000). It generates deterministic synthetic facts, measures insertion time and known-item keyword retrieval latency, and checks recall@1. It prints JSON with the record count, sample count, recall@1 and observed p50/p95 in microseconds.
 
-These results are workload-specific, warm-process measurements, not a representative long-term memory benchmark. Record the commit, Rust version, OS, CPU, memory, storage, database size, embedding provider (if any), and cache state when publishing numbers. Do not compare cached and uncached trials without disclosure.
+CI uploads the measured JSON along with each platform binary; public pre-releases include those reports and SHA256SUMS.txt. These results are workload-specific, warm-process measurements, not a representative long-term memory benchmark. Record the commit, Rust version, OS, CPU, memory, storage, database size, embedding provider (if any), and cache state when publishing numbers. Do not compare cached and uncached trials without disclosure.
 
 ## Planned quality benchmark
 

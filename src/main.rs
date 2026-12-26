@@ -443,7 +443,11 @@ fn response(e: &mut Engine, req: Value, mcp: bool, read_only: bool) -> Option<Va
                     }
                 })
             }
-            _ => Err(anyhow::anyhow!("unsupported method")),
+            _ => {
+                return Some(
+                    json!({"jsonrpc":"2.0","id":request_id,"error":{"code":-32601,"message":"Method not found"}}),
+                );
+            }
         }
     } else {
         dispatch(e, method, p)

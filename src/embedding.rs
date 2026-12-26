@@ -302,7 +302,7 @@ impl Engine {
                 fallback: Some("no indexed vectors".into()),
             });
         }
-        let embeddings = p.embed(Role::Query, &[request.query.clone()]);
+        let embeddings = p.embed(Role::Query, std::slice::from_ref(&request.query));
         let values = match embeddings.and_then(|v| {
             validate_batch(&model, 1, &v)?;
             Ok(v)

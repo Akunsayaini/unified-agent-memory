@@ -1,7 +1,6 @@
 """Integration smoke test with the separately installed official MCP Python v1 SDK."""
 import asyncio
 import json
-import os
 import sys
 import tempfile
 from pathlib import Path

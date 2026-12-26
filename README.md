@@ -45,13 +45,17 @@ Implemented means code exists; consult CI for actual test results. MCP interoper
 
 ## Quick start
 
-Install a current stable Rust toolchain from https://rustup.rs/ (including Cargo), plus the normal native compiler/linker for your platform (the bundled SQLite dependency compiles C).
+Prebuilt experimental binaries, when published by successful CI, are available on the [Releases page](https://github.com/Akunsayaini/unified-agent-memory/releases). Choose the binary for your operating system and CPU architecture, verify its checksum, and put it on PATH. The [Actions page](https://github.com/Akunsayaini/unified-agent-memory/actions) also contains per-platform build and evaluation artifacts.
+
+To build from source:
+
+Install Rust via https://rustup.rs/ (including Cargo), plus the normal native compiler/linker for your platform (the bundled SQLite dependency compiles C).
 
 ```sh
 git clone https://github.com/Akunsayaini/unified-agent-memory.git
 cd unified-agent-memory
-cargo build --release
-cargo install --path .
+cargo build --release --locked
+cargo install --path . --locked
 uam --help
 ```
 
@@ -117,7 +121,7 @@ Use an absolute executable path if needed. Keep the database path and scope fixe
 | prospective | Outstanding task |
 | relational | Description of a relationship |
 
-These are record labels, not separate databases or automatic reasoning systems. A relational record is not a graph edge. Source labels are provided by the caller and are not independently verified.
+These are record labels, not separate databases or automatic reasoning systems. Explicit graph edges can separately be created with relate. Source labels are provided by the caller and are not independently verified.
 
 ## Retrieval and efficiency
 
@@ -143,8 +147,8 @@ See [embedding setup](docs/EMBEDDINGS.md) for installation, commands, model iden
 ## Evaluate it yourself
 
 ```sh
-cargo test
-cargo run --release --example evaluate -- 1000
+cargo test --locked
+cargo run --release --locked --example evaluate -- 1000
 ```
 
 The example generates synthetic records in a temporary database, checks known-item recall and prints observed build time and latency as JSON. It does not measure end-to-end agent accuracy, RAM, or model cost. Read [evaluation protocol](docs/EVALUATION.md) before comparing results.
@@ -156,12 +160,12 @@ UAM is for trusted local processes. A scope is a logical query filter, not an au
 ## Development
 
 ```sh
-cargo fmt
-cargo clippy --all-targets
-cargo test
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets
+cargo test --locked
 ```
 
-The main source is in [src/lib.rs](src/lib.rs), [src/schema.sql](src/schema.sql) and [src/main.rs](src/main.rs). Tests and an evaluation example live in [tests](tests) and [examples](examples). CI runs on Linux, Windows and macOS and uploads successful build artifacts.
+The main source is in [src/lib.rs](src/lib.rs), [src/schema.sql](src/schema.sql) and [src/main.rs](src/main.rs). Tests and an evaluation example live in [tests](tests) and [examples](examples). CI runs on Linux, Windows and macOS, uploads successful build and benchmark artifacts, and gates experimental public releases on successful validation. A pinned Rust toolchain and Cargo.lock support repeatable dependency resolution. The separate MCP SDK and mocked extension tests run on Linux.
 
 Contributions are welcome: report bugs with a minimal reproduction and non-sensitive data. Review the [roadmap](docs/ROADMAP.md) before proposing a large architectural change.
 

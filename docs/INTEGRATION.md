@@ -69,4 +69,4 @@ Add the following instructions to a trusted project configuration if appropriate
 
 ## Verify
 
-Ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. The CI includes protocol tests; real client compatibility and permissions must be checked separately. Remove --read-only only to allow authorized writes.
+After deliberately enabling writes, ask the agent to remember a non-sensitive test fact with a source, start a fresh session and ask it to recall the fact. Check the CLI output directly. Confirm that another scope cannot recall that record using the engine API. The CI includes protocol tests; real client compatibility and permissions must be checked separately. Remove --read-only only to allow authorized writes.
