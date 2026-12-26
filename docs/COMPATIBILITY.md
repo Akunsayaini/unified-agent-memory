@@ -15,3 +15,5 @@ The official Python MCP SDK test exercises actual tool calls. The Hermes provide
 Do not use these version pins as current-version claims. Check upstream release notes and verify local settings before upgrading.
 
 Verified v0.5 evidence: [Pi and OpenCode](https://github.com/Akunsayaini/unified-agent-memory/actions/runs/51931513134), [Hermes](https://github.com/Akunsayaini/unified-agent-memory/actions/runs/51931513128), [ZeroClaw and Oh My Pi](https://github.com/Akunsayaini/unified-agent-memory/actions/runs/51931513165). These have different coverage levels and are not equivalent to five successful live-model tasks.
+
+Additional verification: [Pi v1.12.0 native lifecycle](https://github.com/Akunsayaini/unified-agent-memory/actions/runs/51938089005) passed with a deterministic local model fixture on the separate development/pi-native branch. It is not yet part of main's regression suite.

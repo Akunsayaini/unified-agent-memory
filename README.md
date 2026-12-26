@@ -8,15 +8,23 @@ A small, local-first memory engine that lets AI agents remember useful informati
 
 ## Start here
 
-| I want to… | Guide |
-|---|---|
-| Install and use UAM for the first time | [Beginner tutorial](docs/TUTORIAL.md) |
-| Connect Pi, OpenCode, Hermes, ZeroClaw or Oh My Pi | [Agent setup](docs/INTEGRATION.md) |
-| Enable semantic search | [Embeddings](docs/EMBEDDINGS.md) |
-| Learn advanced memory workflows | [Advanced usage](docs/ADVANCED.md) |
-| Build, test or contribute | [Developer guide](docs/DEVELOPMENT.md) |
-| Understand data privacy | [Security](docs/SECURITY.md) |
-| Check actual progress and results | [Roadmap](docs/ROADMAP.md) · [Evaluation](docs/EVALUATION.md) |
+| No. | Guide | What you will learn |
+|---:|---|---|
+| 1. | [Beginner tutorial](docs/TUTORIAL.md) | Install UAM, save, recall and correct a memory, and make a backup. |
+| 2. | [Agent setup](docs/INTEGRATION.md) | Connect Pi, OpenCode, Hermes, ZeroClaw or Oh My Pi. |
+| 3. | [Semantic search](docs/EMBEDDINGS.md) | Configure optional local embeddings and hybrid retrieval. |
+| 4. | [Advanced usage](docs/ADVANCED.md) | Facts, tasks, review queues, ranking and consolidation. |
+| 5. | [Context management](docs/CONTEXT.md) | Context budgets, packing and compaction. |
+| 6. | [Memory lifecycle](docs/LIFECYCLE.md) | Sessions, evidence, corrections, learning and deletion. |
+| 7. | [Security and privacy](docs/SECURITY.md) | Protect data, backups and agent permissions. |
+| 8. | [Developer guide](docs/DEVELOPMENT.md) | Build, test, extend and contribute. |
+| 9. | [Architecture](docs/ARCHITECTURE.md) | Source modules, database and retrieval design. |
+| 10. | [Compatibility](docs/COMPATIBILITY.md) | Tested agent versions and integration coverage. |
+| 11. | [Evaluation](docs/EVALUATION.md) | Reproduce benchmarks and interpret results. |
+| 12. | [Roadmap](docs/ROADMAP.md) | Development phases and remaining requirements. |
+| 13. | [Acceptance checklist](docs/ACCEPTANCE.md) | Implementation and verification gates. |
+
+[Browse the complete numbered documentation index](docs/README.md).
 
 ## What problem does UAM solve?
 
